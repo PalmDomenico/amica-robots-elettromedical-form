@@ -28,9 +28,13 @@
     return Number.isNaN(d.getTime()) ? '' : dateToLocal(d);
   }
   const nowLocal = () => dateToLocal(new Date());
+  function addSecondsLocal(s, sec) {
+    const d = localToDate(s) || new Date();
+    return dateToLocal(new Date(d.getTime() + sec * 1000));
+  }
 
   // ------------------------------------------------------------------
-  // Schemi misurazioni (POST /api/measurements)
+  // Schemi misurazioni (POST /api/measurements) con range fisiologici
   // ------------------------------------------------------------------
   const SCHEMAS = {
     BLOOD_PRESSURE: {
@@ -38,9 +42,9 @@
       badge: 'BLOOD_PRESSURE',
       cls: 'em-bp',
       fields: [
-        { name: 'SYSTOLIC', label: 'Sistolica (Massima)', unit: 'mmHg', required: true, step: '1', placeholder: 'es. 125' },
-        { name: 'DIASTOLIC', label: 'Diastolica (Minima)', unit: 'mmHg', required: true, step: '1', placeholder: 'es. 78' },
-        { name: 'HEART_RATE', label: 'Frequenza cardiaca', unit: 'bpm', required: false, step: '1', placeholder: 'opz. es. 72' },
+        { name: 'SYSTOLIC', label: 'Sistolica (Massima)', unit: 'mmHg', required: true, step: '1', min: 40, max: 300, placeholder: 'es. 125' },
+        { name: 'DIASTOLIC', label: 'Diastolica (Minima)', unit: 'mmHg', required: true, step: '1', min: 20, max: 200, placeholder: 'es. 78' },
+        { name: 'HEART_RATE', label: 'Frequenza cardiaca', unit: 'bpm', required: false, step: '1', min: 20, max: 250, placeholder: 'opz. es. 72' },
       ],
     },
     OXIMETRY: {
@@ -48,9 +52,9 @@
       badge: 'OXIMETRY',
       cls: 'em-oxi',
       fields: [
-        { name: 'SPO2', label: 'Saturazione (SpO2)', unit: '%', required: true, step: '1', placeholder: 'es. 98' },
-        { name: 'HEART_RATE', label: 'Frequenza cardiaca', unit: 'bpm', required: true, step: '1', placeholder: 'es. 74' },
-        { name: 'PI', label: 'Indice di perfusione (PI)', unit: '%', required: false, step: '0.1', placeholder: 'opz. es. 3.5' },
+        { name: 'SPO2', label: 'Saturazione (SpO2)', unit: '%', required: true, step: '1', min: 50, max: 100, placeholder: 'es. 98' },
+        { name: 'HEART_RATE', label: 'Frequenza cardiaca', unit: 'bpm', required: true, step: '1', min: 20, max: 250, placeholder: 'es. 74' },
+        { name: 'PI', label: 'Indice di perfusione (PI)', unit: '%', required: false, step: '0.1', min: 0, max: 30, placeholder: 'opz. es. 3.5' },
       ],
     },
     HEART_RATE: {
@@ -58,7 +62,7 @@
       badge: 'HEART_RATE',
       cls: 'em-hr',
       fields: [
-        { name: 'HEART_RATE', label: 'Frequenza cardiaca', unit: 'bpm', required: true, step: '1', placeholder: 'es. 72' },
+        { name: 'HEART_RATE', label: 'Frequenza cardiaca', unit: 'bpm', required: true, step: '1', min: 20, max: 250, placeholder: 'es. 72' },
       ],
     },
     BLOOD_SUGAR: {
@@ -66,7 +70,7 @@
       badge: 'BLOOD_SUGAR',
       cls: 'em-bs',
       fields: [
-        { name: 'BLOOD_SUGAR', label: 'Glicemia', unit: 'mg/dL', required: true, step: '1', placeholder: 'es. 115' },
+        { name: 'BLOOD_SUGAR', label: 'Glicemia', unit: 'mg/dL', required: true, step: '1', min: 10, max: 700, placeholder: 'es. 115' },
       ],
     },
     TEMPERATURE: {
@@ -74,7 +78,7 @@
       badge: 'TEMPERATURE',
       cls: 'em-temp',
       fields: [
-        { name: 'TEMPERATURE', label: 'Temperatura', unit: '°C', required: true, step: '0.1', placeholder: 'es. 36.5' },
+        { name: 'TEMPERATURE', label: 'Temperatura', unit: '°C', required: true, step: '0.1', min: 30, max: 45, placeholder: 'es. 36.5' },
       ],
     },
     BODY_COMPOSITION: {
@@ -82,18 +86,18 @@
       badge: 'BODY_COMPOSITION',
       cls: 'em-bc',
       fields: [
-        { name: 'WEIGHT', label: 'Peso', unit: 'Kg', required: true, step: '0.1', placeholder: 'es. 76.4' },
+        { name: 'WEIGHT', label: 'Peso', unit: 'Kg', required: true, step: '0.1', min: 10, max: 350, placeholder: 'es. 76.4' },
       ],
       optionalFields: [
-        { name: 'BFP', label: 'Massa grassa (BFP)', unit: '%', step: '0.1', placeholder: 'es. 27.5' },
-        { name: 'SMP', label: 'Massa muscolare % (SMP)', unit: '%', step: '0.1', placeholder: 'es. 30.2' },
-        { name: 'SMM', label: 'Massa muscolare Kg (SMM)', unit: 'Kg', step: '0.1', placeholder: 'es. 27.5' },
-        { name: 'VFR', label: 'Grasso viscerale (VFR)', unit: '', step: '1', placeholder: 'es. 9' },
-        { name: 'BMI', label: 'BMI', unit: '', step: '0.1', placeholder: 'es. 25.4' },
-        { name: 'BMR', label: 'Metabolismo basale (BMR)', unit: 'kcal', step: '1', placeholder: 'es. 1680' },
-        { name: 'FM', label: 'Fat Mass (FM)', unit: 'Kg', step: '0.1', placeholder: 'es. 20.1' },
-        { name: 'FFM', label: 'Fat-Free Mass (FFM)', unit: 'Kg', step: '0.1', placeholder: 'es. 55.0' },
-        { name: 'SLMP', label: 'Soft Lean Mass % (SLMP)', unit: '%', step: '0.1', placeholder: 'es. 68.0' },
+        { name: 'BFP', label: 'Massa grassa (BFP)', unit: '%', step: '0.1', min: 0, max: 80, placeholder: 'es. 27.5' },
+        { name: 'SMP', label: 'Massa muscolare % (SMP)', unit: '%', step: '0.1', min: 0, max: 80, placeholder: 'es. 30.2' },
+        { name: 'SMM', label: 'Massa muscolare Kg (SMM)', unit: 'Kg', step: '0.1', min: 0, max: 150, placeholder: 'es. 27.5' },
+        { name: 'VFR', label: 'Grasso viscerale (VFR)', unit: '', step: '1', min: 0, max: 60, placeholder: 'es. 9' },
+        { name: 'BMI', label: 'BMI', unit: '', step: '0.1', min: 5, max: 100, placeholder: 'es. 25.4' },
+        { name: 'BMR', label: 'Metabolismo basale (BMR)', unit: 'kcal', step: '1', min: 0, max: 6000, placeholder: 'es. 1680' },
+        { name: 'FM', label: 'Fat Mass (FM)', unit: 'Kg', step: '0.1', min: 0, max: 250, placeholder: 'es. 20.1' },
+        { name: 'FFM', label: 'Fat-Free Mass (FFM)', unit: 'Kg', step: '0.1', min: 0, max: 200, placeholder: 'es. 55.0' },
+        { name: 'SLMP', label: 'Soft Lean Mass % (SLMP)', unit: '%', step: '0.1', min: 0, max: 100, placeholder: 'es. 68.0' },
       ],
     },
   };
@@ -102,6 +106,52 @@
     OXYMETRY: 'OXIMETRY',
     GLUCOSE: 'BLOOD_SUGAR',
   };
+
+  const VALUE_RANGES = {
+    SYSTOLIC: { min: 40, max: 300, label: 'Sistolica', unit: 'mmHg' },
+    DIASTOLIC: { min: 20, max: 200, label: 'Diastolica', unit: 'mmHg' },
+    HEART_RATE: { min: 20, max: 250, label: 'Frequenza cardiaca', unit: 'bpm' },
+    PULSE: { min: 20, max: 250, label: 'Frequenza cardiaca', unit: 'bpm' },
+    SPO2: { min: 50, max: 100, label: 'SpO2', unit: '%' },
+    PI: { min: 0, max: 30, label: 'Indice di perfusione (PI)', unit: '%' },
+    BLOOD_SUGAR: { min: 10, max: 700, label: 'Glicemia', unit: 'mg/dL' },
+    GLUCOSE: { min: 10, max: 700, label: 'Glicemia', unit: 'mg/dL' },
+    TEMPERATURE: { min: 30, max: 45, label: 'Temperatura', unit: '°C' },
+    BODY_TEMPERATURE: { min: 30, max: 45, label: 'Temperatura', unit: '°C' },
+    WEIGHT: { min: 10, max: 350, label: 'Peso', unit: 'Kg' },
+    BFP: { min: 0, max: 80, label: 'Massa grassa (BFP)', unit: '%' },
+    SMP: { min: 0, max: 80, label: 'Massa muscolare % (SMP)', unit: '%' },
+    SMM: { min: 0, max: 150, label: 'Massa muscolare Kg (SMM)', unit: 'Kg' },
+    VFR: { min: 0, max: 60, label: 'Grasso viscerale (VFR)', unit: '' },
+    BMI: { min: 5, max: 100, label: 'BMI', unit: '' },
+    BMR: { min: 0, max: 6000, label: 'Metabolismo basale (BMR)', unit: 'kcal' },
+    FM: { min: 0, max: 250, label: 'Fat Mass (FM)', unit: 'Kg' },
+    FFM: { min: 0, max: 200, label: 'Fat-Free Mass (FFM)', unit: 'Kg' },
+    SLMP: { min: 0, max: 100, label: 'Soft Lean Mass % (SLMP)', unit: '%' },
+  };
+
+  function canonicalType(t) {
+    const up = String(t || '').trim().toUpperCase();
+    return TYPE_ALIASES[up] || up;
+  }
+
+  function nextAvailableTimestamp(type, baseTs) {
+    let ts = baseTs || nowLocal();
+    if (!state || !Array.isArray(state.measurements)) return ts;
+    const targetType = canonicalType(type);
+    if (!targetType || targetType === '__CUSTOM') return ts;
+    for (let guard = 0; guard < 120; guard++) {
+      const sec = Math.floor((localToDate(ts)?.getTime() || 0) / 1000);
+      const clash = state.measurements.some((m) => {
+        const mType = canonicalType(SCHEMAS[m.type] ? m.type : m.customType);
+        const mSec = Math.floor((localToDate(m.timestamp)?.getTime() || 0) / 1000);
+        return mType === targetType && mSec === sec;
+      });
+      if (!clash) break;
+      ts = addSecondsLocal(ts, 60);
+    }
+    return ts;
+  }
 
   function makeMeasurement(type, presetValues, timestamp) {
     const isKnown = Boolean(SCHEMAS[type]);
@@ -279,7 +329,11 @@
 
   function validateMeasurements(body) {
     const issues = [];
-    const err = (msg) => issues.push({ level: 'error', msg });
+    const invalidFields = new Set(); // chiavi `${m.id}:${fieldName}` o `${m.id}:__ts`
+    const err = (msg, key) => {
+      issues.push({ level: 'error', msg });
+      if (key) invalidFields.add(key);
+    };
     const warn = (msg) => issues.push({ level: 'warn', msg });
 
     if (!body.patient_id) {
@@ -292,6 +346,9 @@
       err('Aggiungi almeno una misurazione');
     }
 
+    const seenTypeTs = new Map();
+    const futureLimitMs = Date.now() + 5 * 60 * 1000;
+
     state.measurements.forEach((m, i) => {
       const idx = i + 1;
       const schema = SCHEMAS[m.type];
@@ -299,40 +356,94 @@
       const title = schema ? schema.label : (m.customType || 'Personalizzata');
 
       if (!built.type) err(`Misurazione #${idx}: tipo obbligatorio`);
-      if (!built.timestamp) err(`Misurazione #${idx} (${title}): data/ora obbligatoria`);
+      if (!built.timestamp) {
+        err(`Misurazione #${idx} (${title}): data/ora obbligatoria`, `${m.id}:__ts`);
+      } else {
+        const ms = Date.parse(built.timestamp);
+        if (ms > futureLimitMs) {
+          warn(`Misurazione #${idx} (${title}): la data/ora inserita è nel futuro`);
+        }
+        if (built.type) {
+          const dupKey = `${canonicalType(built.type)}@${Math.floor(ms / 1000)}`;
+          if (seenTypeTs.has(dupKey)) {
+            const prev = seenTypeTs.get(dupKey);
+            err(
+              `Misurazione #${idx} (${title}): non puoi inserire due rilevazioni dello stesso tipo alla stessa data/ora (uguale alla #${prev.idx})`,
+              `${m.id}:__ts`
+            );
+            invalidFields.add(`${prev.id}:__ts`);
+          } else {
+            seenTypeTs.set(dupKey, { idx, id: m.id });
+          }
+        }
+      }
 
       if (schema) {
-        schema.fields.forEach((f) => {
+        const checkField = (f) => {
           const raw = m.values ? m.values[f.name] : '';
           const n = parseNum(raw);
           if (f.required && n === null) {
-            err(`Misurazione #${idx} (${title}): ${f.label} obbligatorio`);
+            err(`Misurazione #${idx} (${title}): ${f.label} obbligatorio`, `${m.id}:${f.name}`);
           } else if (Number.isNaN(n)) {
-            err(`Misurazione #${idx} (${title}): ${f.label} deve essere un numero`);
+            err(`Misurazione #${idx} (${title}): ${f.label} deve essere un numero`, `${m.id}:${f.name}`);
+          } else if (n !== null) {
+            if ((f.min !== undefined && n < f.min) || (f.max !== undefined && n > f.max)) {
+              const u = f.unit ? ` ${f.unit}` : '';
+              err(
+                `Misurazione #${idx} (${title}): ${f.label} (${n}${u}) fuori range realistico (${f.min}–${f.max}${u})`,
+                `${m.id}:${f.name}`
+              );
+            }
           }
-        });
-        (schema.optionalFields || []).forEach((f) => {
-          const raw = m.values ? m.values[f.name] : '';
-          const n = parseNum(raw);
-          if (Number.isNaN(n)) {
-            err(`Misurazione #${idx} (${title}): ${f.label} deve essere un numero`);
-          }
-        });
+          return n;
+        };
+
+        const vals = {};
+        schema.fields.forEach((f) => { vals[f.name] = checkField(f); });
+        (schema.optionalFields || []).forEach((f) => { vals[f.name] = checkField(f); });
+
+        if (
+          m.type === 'BLOOD_PRESSURE' &&
+          vals.SYSTOLIC !== null && !Number.isNaN(vals.SYSTOLIC) &&
+          vals.DIASTOLIC !== null && !Number.isNaN(vals.DIASTOLIC) &&
+          vals.SYSTOLIC <= vals.DIASTOLIC
+        ) {
+          err(
+            `Misurazione #${idx} (${title}): la Sistolica (${vals.SYSTOLIC}) deve essere maggiore della Diastolica (${vals.DIASTOLIC})`,
+            `${m.id}:SYSTOLIC`
+          );
+          invalidFields.add(`${m.id}:DIASTOLIC`);
+        }
       } else {
         let validCount = 0;
+        const customMap = {};
         (m.customValues || []).forEach((cv, j) => {
           const hasAny = (cv.name || '').trim() || String(cv.value || '').trim();
           if (!hasAny) return;
           const n = parseNum(cv.value);
-          if (!(cv.name || '').trim()) err(`Misurazione #${idx}, parametro #${j + 1}: nome obbligatorio`);
-          else if (n === null || Number.isNaN(n)) err(`Misurazione #${idx}, parametro "${cv.name}": valore numerico non valido`);
-          else validCount += 1;
+          const nm = (cv.name || '').trim();
+          if (!nm) {
+            err(`Misurazione #${idx}, parametro #${j + 1}: nome obbligatorio`);
+          } else if (n === null || Number.isNaN(n)) {
+            err(`Misurazione #${idx}, parametro "${nm}": valore numerico non valido`);
+          } else {
+            const rule = VALUE_RANGES[nm.toUpperCase()];
+            if (rule && (n < rule.min || n > rule.max)) {
+              const u = rule.unit ? ` ${rule.unit}` : '';
+              err(`Misurazione #${idx}: ${rule.label} (${n}${u}) fuori range realistico (${rule.min}–${rule.max}${u})`);
+            }
+            customMap[nm.toUpperCase()] = n;
+            validCount += 1;
+          }
         });
+        if (customMap.SYSTOLIC !== undefined && customMap.DIASTOLIC !== undefined && customMap.SYSTOLIC <= customMap.DIASTOLIC) {
+          err(`Misurazione #${idx}: la Sistolica (${customMap.SYSTOLIC}) deve essere maggiore della Diastolica (${customMap.DIASTOLIC})`);
+        }
         if (!validCount) err(`Misurazione #${idx} (${title}): inserisci almeno un parametro numerico`);
       }
     });
 
-    return issues;
+    return { issues, invalidFields };
   }
 
   function validateDocument(body) {
@@ -427,7 +538,7 @@
     return b;
   }
 
-  function createNumericField(field, value, onInput) {
+  function createNumericField(field, value, fieldKey, onInput) {
     const wrap = document.createElement('label');
     wrap.className = 'field';
 
@@ -446,6 +557,9 @@
     const input = document.createElement('input');
     input.type = 'number';
     input.step = field.step || 'any';
+    if (field.min !== undefined) input.min = String(field.min);
+    if (field.max !== undefined) input.max = String(field.max);
+    input.dataset.vkey = fieldKey;
     input.inputMode = 'decimal';
     input.placeholder = field.placeholder || '';
     input.value = value !== undefined && value !== null ? String(value) : '';
@@ -535,6 +649,7 @@
       const tsIn = document.createElement('input');
       tsIn.type = 'datetime-local';
       tsIn.step = '1';
+      tsIn.dataset.vkey = `${m.id}:__ts`;
       tsIn.value = m.timestamp || '';
       tsIn.addEventListener('input', () => {
         m.timestamp = tsIn.value;
@@ -561,7 +676,7 @@
         grid.className = schema.fields.length === 1 ? 'grid grid-2' : 'grid grid-3';
         schema.fields.forEach((f) => {
           grid.appendChild(
-            createNumericField(f, m.values ? m.values[f.name] : '', (val) => {
+            createNumericField(f, m.values ? m.values[f.name] : '', `${m.id}:${f.name}`, (val) => {
               if (!m.values) m.values = {};
               m.values[f.name] = val;
               changed();
@@ -588,7 +703,7 @@
           optGrid.className = 'grid grid-3';
           schema.optionalFields.forEach((f) => {
             optGrid.appendChild(
-              createNumericField(f, m.values ? m.values[f.name] : '', (val) => {
+              createNumericField(f, m.values ? m.values[f.name] : '', `${m.id}:${f.name}`, (val) => {
                 if (!m.values) m.values = {};
                 m.values[f.name] = val;
                 changed();
@@ -671,6 +786,7 @@
     } else if (action === 'dup') {
       const copy = JSON.parse(JSON.stringify(state.measurements[i]));
       copy.id = uid();
+      copy.timestamp = nextAvailableTimestamp(SCHEMAS[copy.type] ? copy.type : copy.customType, copy.timestamp);
       state.measurements.splice(i + 1, 0, copy);
     } else if (action === 'delete') {
       state.measurements.splice(i, 1);
@@ -685,7 +801,15 @@
     const isDocs = state.mode === 'documents';
     const body = isDocs ? buildDocumentBody(false) : buildMeasurementsBody();
     const displayBody = isDocs ? buildDocumentBody(true) : body;
-    const issues = isDocs ? validateDocument(body) : validateMeasurements(body);
+    const validation = isDocs
+      ? { issues: validateDocument(body), invalidFields: new Set() }
+      : validateMeasurements(body);
+    const { issues, invalidFields } = validation;
+
+    // Evidenzia in rosso i campi fuori range o duplicati
+    $$('#em-blocks input[data-vkey]').forEach((el) => {
+      el.classList.toggle('input-invalid', invalidFields.has(el.dataset.vkey));
+    });
 
     const pre = $('#em-preview');
     if (pre) pre.textContent = JSON.stringify(displayBody, null, 2);
@@ -986,7 +1110,9 @@
 
     $$('[data-em-add]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.measurements.push(makeMeasurement(btn.dataset.emAdd));
+        const type = btn.dataset.emAdd;
+        const ts = nextAvailableTimestamp(type, nowLocal());
+        state.measurements.push(makeMeasurement(type, null, ts));
         renderMeasurements();
         changed();
         const last = $('#em-blocks').lastElementChild;

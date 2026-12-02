@@ -4,6 +4,34 @@ const config = require('./config');
 
 const ISO_8601_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})$/;
 
+const VALUE_RANGES = {
+  SYSTOLIC: { min: 40, max: 300, label: 'Sistolica', unit: 'mmHg' },
+  DIASTOLIC: { min: 20, max: 200, label: 'Diastolica', unit: 'mmHg' },
+  HEART_RATE: { min: 20, max: 250, label: 'Frequenza cardiaca', unit: 'bpm' },
+  PULSE: { min: 20, max: 250, label: 'Frequenza cardiaca', unit: 'bpm' },
+  SPO2: { min: 50, max: 100, label: 'SpO2', unit: '%' },
+  PI: { min: 0, max: 30, label: 'Indice di perfusione (PI)', unit: '%' },
+  BLOOD_SUGAR: { min: 10, max: 700, label: 'Glicemia', unit: 'mg/dL' },
+  GLUCOSE: { min: 10, max: 700, label: 'Glicemia', unit: 'mg/dL' },
+  TEMPERATURE: { min: 30, max: 45, label: 'Temperatura', unit: '°C' },
+  BODY_TEMPERATURE: { min: 30, max: 45, label: 'Temperatura', unit: '°C' },
+  WEIGHT: { min: 10, max: 350, label: 'Peso', unit: 'Kg' },
+  BFP: { min: 0, max: 80, label: 'Massa grassa (BFP)', unit: '%' },
+  SMP: { min: 0, max: 80, label: 'Massa muscolare % (SMP)', unit: '%' },
+  SMM: { min: 0, max: 150, label: 'Massa muscolare Kg (SMM)', unit: 'Kg' },
+  VFR: { min: 0, max: 60, label: 'Grasso viscerale (VFR)', unit: '' },
+  BMI: { min: 5, max: 100, label: 'BMI', unit: '' },
+  BMR: { min: 0, max: 6000, label: 'Metabolismo basale (BMR)', unit: 'kcal' },
+  FM: { min: 0, max: 250, label: 'Fat Mass (FM)', unit: 'Kg' },
+  FFM: { min: 0, max: 200, label: 'Fat-Free Mass (FFM)', unit: 'Kg' },
+  SLMP: { min: 0, max: 100, label: 'Soft Lean Mass % (SLMP)', unit: '%' },
+};
+
+const CANONICAL_TYPES = {
+  OXYMETRY: 'OXIMETRY',
+  GLUCOSE: 'BLOOD_SUGAR',
+};
+
 function isIsoDate(value) {
   return typeof value === 'string' && ISO_8601_RE.test(value) && !Number.isNaN(Date.parse(value));
 }
@@ -24,36 +52,72 @@ function validateMeasurements(body) {
   if (!Array.isArray(body.measurements) || body.measurements.length === 0) {
     errors.push('measurements deve contenere almeno una misurazione');
   } else {
+    const seenTypeTs = new Map();
+
     body.measurements.forEach((m, i) => {
       const idx = i + 1;
       if (!m || typeof m !== 'object' || Array.isArray(m)) {
         errors.push(`Misurazione #${idx}: oggetto non valido`);
         return;
       }
-      if (typeof m.type !== 'string' || !m.type.trim()) {
+      const rawType = typeof m.type === 'string' ? m.type.trim() : '';
+      if (!rawType) {
         errors.push(`Misurazione #${idx}: type obbligatorio`);
       }
-      if (!isIsoDate(m.timestamp)) {
+      const validTs = isIsoDate(m.timestamp);
+      if (!validTs) {
         errors.push(`Misurazione #${idx}: timestamp deve essere una data ISO 8601`);
       }
+
+      if (rawType && validTs) {
+        const canonType = CANONICAL_TYPES[rawType.toUpperCase()] || rawType.toUpperCase();
+        const epochSec = Math.floor(Date.parse(m.timestamp) / 1000);
+        const dupKey = `${canonType}@${epochSec}`;
+        if (seenTypeTs.has(dupKey)) {
+          errors.push(
+            `Misurazione #${idx} (${rawType}): duplicata alla stessa data/ora della misurazione #${seenTypeTs.get(dupKey)}`
+          );
+        } else {
+          seenTypeTs.set(dupKey, idx);
+        }
+      }
+
       if (!Array.isArray(m.values) || m.values.length === 0) {
         errors.push(`Misurazione #${idx}: values deve contenere almeno un parametro`);
       } else {
+        const byName = {};
         m.values.forEach((v, j) => {
           if (!v || typeof v !== 'object' || Array.isArray(v)) {
             errors.push(`Misurazione #${idx}, valore #${j + 1}: oggetto non valido`);
             return;
           }
-          if (typeof v.name !== 'string' || !v.name.trim()) {
+          const vName = typeof v.name === 'string' ? v.name.trim() : '';
+          if (!vName) {
             errors.push(`Misurazione #${idx}, valore #${j + 1}: name obbligatorio`);
           }
           if (typeof v.value !== 'number' || !Number.isFinite(v.value)) {
-            errors.push(`Misurazione #${idx}, valore "${v.name || j + 1}": deve essere un numero`);
+            errors.push(`Misurazione #${idx}, valore "${vName || j + 1}": deve essere un numero`);
+          } else if (vName) {
+            const upper = vName.toUpperCase();
+            byName[upper] = v.value;
+            const rule = VALUE_RANGES[upper];
+            if (rule && (v.value < rule.min || v.value > rule.max)) {
+              const u = rule.unit ? ` ${rule.unit}` : '';
+              errors.push(
+                `Misurazione #${idx}: ${rule.label} (${v.value}${u}) fuori range consentito (${rule.min}–${rule.max}${u})`
+              );
+            }
           }
           if (v.unit !== undefined && typeof v.unit !== 'string') {
-            errors.push(`Misurazione #${idx}, valore "${v.name || j + 1}": unit deve essere una stringa`);
+            errors.push(`Misurazione #${idx}, valore "${vName || j + 1}": unit deve essere una stringa`);
           }
         });
+
+        if (byName.SYSTOLIC !== undefined && byName.DIASTOLIC !== undefined && byName.SYSTOLIC <= byName.DIASTOLIC) {
+          errors.push(
+            `Misurazione #${idx}: la pressione Sistolica (${byName.SYSTOLIC}) deve essere maggiore della Diastolica (${byName.DIASTOLIC})`
+          );
+        }
       }
     });
   }

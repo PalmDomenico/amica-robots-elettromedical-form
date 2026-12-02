@@ -178,6 +178,8 @@ input, select, textarea {
   transition: border-color .15s, box-shadow .15s;
 }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, .15); }
+input.input-invalid { border-color: var(--err); background: #fff5f5; }
+input.input-invalid:focus { border-color: var(--err); box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
 input:disabled, select:disabled, textarea:disabled { background: var(--surface-2); color: var(--muted); }
 textarea { resize: vertical; min-height: 38px; }
 .input-xs { width: 70px; padding: 4px 6px; }
