@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Amica · Robot &amp; Elettromedicali</title>
   <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=5" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6" />
 </head>
 <body>
   <header class="topbar">
@@ -41,37 +41,33 @@
       <!-- 1. Paziente -->
       <div class="card">
         <div class="card-head">
-          <h2><span class="step">1</span> Paziente <small class="muted">(amica-patients.patients_patient)</small></h2>
+          <h2><span class="step">1</span> Paziente</h2>
           <div class="card-actions">
             <button class="btn btn-ghost btn-sm" type="button" id="em-import-btn">Importa JSON</button>
             <button class="btn btn-ghost btn-sm" type="button" id="em-reset-btn">Svuota</button>
           </div>
         </div>
 
-        <div class="patient-picker">
-          <div class="grid grid-2">
-            <label class="field">
-              <span>Cerca paziente</span>
-              <input type="search" id="em-patient-search" placeholder="Filtra per nome, cognome o codice fiscale…" autocomplete="off" />
-            </label>
-            <label class="field">
-              <span>Seleziona dalla lista</span>
-              <div class="input-group">
-                <select id="em-patient-select">
-                  <option value="">Caricamento pazienti…</option>
-                </select>
-                <button class="btn btn-ghost btn-sm" type="button" id="em-patients-refresh" title="Ricarica pazienti da MongoDB">↻</button>
-              </div>
-            </label>
+        <div class="field">
+          <span>Cerca per nome, cognome o codice fiscale <em class="req">*</em></span>
+          <div class="combobox" id="em-patient-combobox">
+            <div class="input-group">
+              <input
+                type="text"
+                id="em-patient-input"
+                placeholder="Es. Rossi Mario oppure RSSMRA80A01H501Z…"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="em-patient-list"
+              />
+              <button class="btn btn-ghost btn-sm" type="button" id="em-patient-clear" title="Pulisci selezione" hidden>✕</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="em-patients-refresh" title="Ricarica pazienti da MongoDB">↻</button>
+            </div>
+            <ul class="combobox-menu" id="em-patient-list" role="listbox" hidden></ul>
           </div>
           <p class="patient-status muted" id="em-patient-status"></p>
-        </div>
-
-        <div class="grid grid-2" style="margin-top: 12px;">
-          <label class="field span-2">
-            <span>patient_id (Codice Fiscale) <em class="req">*</em></span>
-            <input type="text" id="em-patient-id" class="code" placeholder="es. RSSMRA80A01H501Z" autocomplete="off" />
-          </label>
         </div>
       </div>
 
@@ -221,34 +217,39 @@
               <option value="robot">Robot (prefisso robot_)</option>
             </select>
           </label>
-          <label class="field span-2">
-            <span>patient_id <em class="req">*</em></span>
+
+          <!-- Campo unico Paziente (combobox ricercabile) -->
+          <div class="field span-2" id="robot-patient-field">
+            <span>Paziente (nome, cognome o codice fiscale) <em class="req">*</em></span>
+            <div class="combobox" id="robot-patient-combobox">
+              <div class="input-group">
+                <input
+                  type="text"
+                  id="robot-patient-input"
+                  placeholder="Es. Rossi Mario oppure RSSMRA80A01H501Z…"
+                  autocomplete="off"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded="false"
+                  aria-controls="robot-patient-list"
+                />
+                <button class="btn btn-ghost btn-sm" type="button" id="robot-patient-clear" title="Pulisci selezione" hidden>✕</button>
+                <button class="btn btn-ghost btn-sm" type="button" id="robot-patients-refresh" title="Ricarica pazienti da MongoDB">↻</button>
+              </div>
+              <ul class="combobox-menu" id="robot-patient-list" role="listbox" hidden></ul>
+            </div>
+            <p class="patient-status muted" id="robot-patient-status"></p>
+          </div>
+
+          <!-- Campo seriale Robot (visibile solo in modalita' Robot) -->
+          <label class="field span-2" id="robot-serial-field" hidden>
+            <span>Seriale Robot (<code>patient_id</code>) <em class="req">*</em></span>
             <div class="input-group">
-              <span class="input-prefix" id="patient-prefix" hidden>robot_</span>
-              <input type="text" id="patient-id" placeholder="es. RSSMRA80A01H501Z" autocomplete="off" list="patient-history" />
+              <span class="input-prefix" id="patient-prefix">robot_</span>
+              <input type="text" id="patient-id" placeholder="es. EAA007UBT10000011" autocomplete="off" list="patient-history" />
               <datalist id="patient-history"></datalist>
             </div>
           </label>
-        </div>
-
-        <!-- Selettore pazienti condiviso da amica-patients (visibile in modalita' Paziente) -->
-        <div class="patient-picker patient-picker-inline" id="robot-patient-picker">
-          <div class="grid grid-2">
-            <label class="field">
-              <span>Cerca paziente (amica-patients)</span>
-              <input type="search" id="robot-patient-search" placeholder="Filtra per nome, cognome o CF…" autocomplete="off" />
-            </label>
-            <label class="field">
-              <span>Scegli dalla lista</span>
-              <div class="input-group">
-                <select id="robot-patient-select">
-                  <option value="">Caricamento pazienti…</option>
-                </select>
-                <button class="btn btn-ghost btn-sm" type="button" id="robot-patients-refresh" title="Ricarica pazienti da MongoDB">↻</button>
-              </div>
-            </label>
-          </div>
-          <p class="patient-status muted" id="robot-patient-status"></p>
         </div>
 
         <div class="grid grid-3" style="margin-top: 12px;">
@@ -472,8 +473,8 @@
     <option value="dance"></option>
   </datalist>
 
-  <script src="/static/js/patients.js?v=5"></script>
-  <script src="/static/js/app.js?v=5"></script>
-  <script src="/static/js/electromedical.js?v=5"></script>
+  <script src="/static/js/patients.js?v=6"></script>
+  <script src="/static/js/app.js?v=6"></script>
+  <script src="/static/js/electromedical.js?v=6"></script>
 </body>
 </html>

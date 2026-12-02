@@ -60,87 +60,233 @@
   }
 
   /**
-   * Collega un selettore pazienti ricercabile (input ricerca + select + refresh + stato).
+   * Unico campo combobox ricercabile per nome, cognome o codice fiscale.
    */
-  function bindPicker({ searchEl, selectEl, refreshEl, statusEl, getCurrentId, onPick }) {
-    function renderOptions() {
-      if (!selectEl) return;
-      const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+  function bindCombobox({ rootEl, inputEl, listEl, clearEl, refreshEl, statusEl, getCurrentId, onChange }) {
+    if (!rootEl || !inputEl || !listEl) return { sync: () => {} };
+
+    let isOpen = false;
+    let activeIdx = -1;
+    let filtered = [];
+    let isTyping = false;
+
+    function updateStatus() {
       const current = String(getCurrentId ? getCurrentId() : '').trim();
+      if (clearEl) clearEl.hidden = !current && !inputEl.value;
+      if (!statusEl) return;
 
-      const filtered = q
-        ? store.patients.filter(
-            (p) =>
-              p.id.toLowerCase().includes(q) ||
-              (p.name && p.name.toLowerCase().includes(q)) ||
-              p.label.toLowerCase().includes(q)
-          )
-        : store.patients;
-
-      selectEl.textContent = '';
-      const placeholder = document.createElement('option');
-      placeholder.value = '';
       if (store.loading) {
-        placeholder.textContent = 'Caricamento pazienti da MongoDB…';
+        statusEl.textContent = 'Caricamento pazienti da amica-patients…';
+        statusEl.className = 'patient-status muted';
       } else if (store.error) {
-        placeholder.textContent = 'Lista pazienti non disponibile';
-      } else if (!filtered.length) {
-        placeholder.textContent = q ? 'Nessun paziente trovato per la ricerca' : 'Nessun paziente in amica-patients';
+        statusEl.textContent = store.error;
+        statusEl.className = 'patient-status status-err';
       } else {
-        placeholder.textContent = `Seleziona paziente (${filtered.length})…`;
-      }
-      selectEl.appendChild(placeholder);
-
-      filtered.forEach((p) => {
-        const opt = document.createElement('option');
-        opt.value = p.id;
-        opt.textContent = p.label;
-        selectEl.appendChild(opt);
-      });
-
-      if (current && filtered.some((p) => p.id === current)) {
-        selectEl.value = current;
-      } else {
-        selectEl.value = '';
-      }
-
-      if (statusEl) {
-        if (store.loading) {
-          statusEl.textContent = 'Caricamento pazienti da amica-patients…';
+        const matched = findById(current);
+        if (matched) {
+          statusEl.textContent = `Paziente selezionato · CF: ${matched.id}`;
+          statusEl.className = 'patient-status status-ok';
+        } else if (current) {
+          statusEl.textContent = `ID manuale: ${current} (${store.patients.length} pazienti disponibili in lista)`;
           statusEl.className = 'patient-status muted';
-        } else if (store.error) {
-          statusEl.textContent = store.error;
-          statusEl.className = 'patient-status status-err';
         } else {
-          const matched = findById(current);
-          if (matched) {
-            statusEl.textContent = `Selezionato: ${matched.label}`;
-            statusEl.className = 'patient-status status-ok';
-          } else {
-            statusEl.textContent = `${store.patients.length} pazienti disponibili in amica-patients.patients_patient`;
-            statusEl.className = 'patient-status muted';
-          }
+          statusEl.textContent = `${store.patients.length} pazienti disponibili — inizia a scrivere nome, cognome o codice fiscale`;
+          statusEl.className = 'patient-status muted';
         }
       }
     }
 
-    if (searchEl) {
-      searchEl.addEventListener('input', renderOptions);
+    function filterList(query) {
+      const q = String(query || '').trim().toLowerCase();
+      if (!q) return store.patients.slice(0, 60);
+      const terms = q.split(/\s+/).filter(Boolean);
+      return store.patients
+        .filter((p) => {
+          const hay = `${p.name || ''} ${p.id} ${p.label}`.toLowerCase();
+          return terms.every((t) => hay.includes(t));
+        })
+        .slice(0, 60);
     }
-    if (selectEl) {
-      selectEl.addEventListener('change', () => {
-        const val = selectEl.value;
-        if (val && onPick) onPick(val, findById(val));
-        renderOptions();
+
+    function renderMenu(query) {
+      filtered = filterList(query);
+      if (activeIdx >= filtered.length) activeIdx = filtered.length - 1;
+      listEl.textContent = '';
+
+      if (store.loading) {
+        const li = document.createElement('li');
+        li.className = 'combobox-empty';
+        li.textContent = 'Caricamento pazienti…';
+        listEl.appendChild(li);
+        return;
+      }
+
+      if (!filtered.length) {
+        const li = document.createElement('li');
+        li.className = 'combobox-empty';
+        li.textContent = query
+          ? 'Nessun paziente trovato (puoi comunque usare il codice digitato)'
+          : store.error || 'Nessun paziente in amica-patients';
+        listEl.appendChild(li);
+        return;
+      }
+
+      const current = String(getCurrentId ? getCurrentId() : '').trim().toLowerCase();
+
+      filtered.forEach((p, idx) => {
+        const li = document.createElement('li');
+        li.className = 'combobox-item';
+        if (idx === activeIdx) li.classList.add('active');
+        if (current && p.id.toLowerCase() === current) li.classList.add('selected');
+        li.setAttribute('role', 'option');
+        li.dataset.index = String(idx);
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'combobox-name';
+        nameSpan.textContent = p.name || p.id;
+
+        const cfSpan = document.createElement('span');
+        cfSpan.className = 'combobox-cf';
+        cfSpan.textContent = p.id;
+
+        li.append(nameSpan, cfSpan);
+        // mousedown evita che il blur chiuda il menu prima del click
+        li.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          selectPatient(p);
+        });
+        listEl.appendChild(li);
+      });
+
+      if (!String(query || '').trim() && store.patients.length > 60) {
+        const more = document.createElement('li');
+        more.className = 'combobox-empty';
+        more.textContent = `Mostrati 60 di ${store.patients.length} pazienti — digita per filtrare`;
+        listEl.appendChild(more);
+      }
+    }
+
+    function openMenu(query) {
+      isOpen = true;
+      listEl.hidden = false;
+      inputEl.setAttribute('aria-expanded', 'true');
+      renderMenu(query);
+    }
+
+    function closeMenu() {
+      isOpen = false;
+      activeIdx = -1;
+      listEl.hidden = true;
+      inputEl.setAttribute('aria-expanded', 'false');
+    }
+
+    function selectPatient(p) {
+      isTyping = false;
+      inputEl.value = p.label;
+      closeMenu();
+      if (onChange) onChange(p.id, p);
+      updateStatus();
+    }
+
+    function sync() {
+      const current = String(getCurrentId ? getCurrentId() : '').trim();
+      if (!isTyping) {
+        const matched = findById(current);
+        const display = matched ? matched.label : current;
+        if (inputEl.value !== display) inputEl.value = display;
+      }
+      if (isOpen) renderMenu(isTyping ? inputEl.value : '');
+      updateStatus();
+    }
+
+    inputEl.addEventListener('focus', () => {
+      // Se c'e' gia' un paziente selezionato, apri mostrando tutta la lista e seleziona il testo per ricerca rapida
+      const current = String(getCurrentId ? getCurrentId() : '').trim();
+      const matched = findById(current);
+      if (matched && inputEl.value === matched.label) {
+        inputEl.select();
+        openMenu('');
+      } else {
+        openMenu(inputEl.value);
+      }
+    });
+
+    inputEl.addEventListener('input', () => {
+      isTyping = true;
+      activeIdx = 0;
+      const raw = inputEl.value.trim();
+      openMenu(raw);
+
+      const exact = findById(raw);
+      if (exact) {
+        if (onChange) onChange(exact.id, exact);
+      } else {
+        // Estrai eventuale CF tra parentesi se l'utente incolla "Cognome Nome (CF)"
+        const m = raw.match(/\(([A-Za-z0-9_.-]+)\)$/);
+        const val = m && findById(m[1]) ? findById(m[1]).id : raw;
+        if (onChange) onChange(val, findById(val));
+      }
+      updateStatus();
+    });
+
+    inputEl.addEventListener('keydown', (e) => {
+      if (!isOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        openMenu(isTyping ? inputEl.value : '');
+        e.preventDefault();
+        return;
+      }
+      if (!isOpen) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (filtered.length) {
+          activeIdx = (activeIdx + 1) % filtered.length;
+          renderMenu(isTyping ? inputEl.value : '');
+          const el = listEl.querySelector('.combobox-item.active');
+          if (el) el.scrollIntoView({ block: 'nearest' });
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (filtered.length) {
+          activeIdx = (activeIdx - 1 + filtered.length) % filtered.length;
+          renderMenu(isTyping ? inputEl.value : '');
+          const el = listEl.querySelector('.combobox-item.active');
+          if (el) el.scrollIntoView({ block: 'nearest' });
+        }
+      } else if (e.key === 'Enter') {
+        if (activeIdx >= 0 && filtered[activeIdx]) {
+          e.preventDefault();
+          selectPatient(filtered[activeIdx]);
+        } else {
+          closeMenu();
+        }
+      } else if (e.key === 'Escape') {
+        closeMenu();
+      }
+    });
+
+    inputEl.addEventListener('blur', () => {
+      isTyping = false;
+      closeMenu();
+      sync();
+    });
+
+    if (clearEl) {
+      clearEl.addEventListener('click', () => {
+        isTyping = false;
+        inputEl.value = '';
+        if (onChange) onChange('', null);
+        updateStatus();
+        inputEl.focus();
       });
     }
+
     if (refreshEl) {
       refreshEl.addEventListener('click', () => load(true));
     }
 
-    onUpdate(renderOptions);
-
-    return { sync: renderOptions };
+    onUpdate(sync);
+    return { sync };
   }
 
   window.AmicaPatients = {
@@ -148,6 +294,6 @@
     getList: () => store.patients,
     findById,
     onUpdate,
-    bindPicker,
+    bindCombobox,
   };
 })();

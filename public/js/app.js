@@ -268,12 +268,15 @@
   let robotPickerHandle = null;
 
   function renderHeader() {
+    const isRobot = state.patientMode === 'robot';
     $('#patient-mode').value = state.patientMode;
-    $('#patient-prefix').hidden = state.patientMode !== 'robot';
-    const pickerWrap = $('#robot-patient-picker');
-    if (pickerWrap) pickerWrap.hidden = state.patientMode !== 'patient';
-    $('#patient-id').value = state.patientMode === 'robot' ? state.patientId.replace(/^robot_/, '') : state.patientId;
-    $('#patient-id').placeholder = state.patientMode === 'robot' ? 'es. EAA007UBT10000011' : 'es. RSSMRA80A01H501Z';
+    const patField = $('#robot-patient-field');
+    const serField = $('#robot-serial-field');
+    if (patField) patField.hidden = isRobot;
+    if (serField) serField.hidden = !isRobot;
+    $('#patient-prefix').hidden = !isRobot;
+    $('#patient-id').value = isRobot ? state.patientId.replace(/^robot_/, '') : state.patientId;
+    $('#patient-id').placeholder = 'es. EAA007UBT10000011';
     if (robotPickerHandle) robotPickerHandle.sync();
     $('#event-type').value = state.type;
     $('#custom-type-field').hidden = state.type !== '__custom';
@@ -782,8 +785,12 @@
   function bind() {
     $('#patient-mode').addEventListener('change', (e) => {
       state.patientMode = e.target.value;
-      const raw = $('#patient-id').value.trim();
-      state.patientId = state.patientMode === 'robot' && raw ? 'robot_' + raw.replace(/^robot_/, '') : raw;
+      if (state.patientMode === 'robot') {
+        const raw = state.patientId.replace(/^robot_/, '').trim();
+        state.patientId = raw ? 'robot_' + raw : '';
+      } else {
+        state.patientId = state.patientId.replace(/^robot_/, '');
+      }
       renderHeader();
       changed();
     });
@@ -793,21 +800,21 @@
         v = v.replace(/^robot_/, '');
         state.patientId = v ? 'robot_' + v : '';
       } else state.patientId = v;
-      if (robotPickerHandle) robotPickerHandle.sync();
       changed();
     });
 
     if (window.AmicaPatients) {
-      robotPickerHandle = window.AmicaPatients.bindPicker({
-        searchEl: $('#robot-patient-search'),
-        selectEl: $('#robot-patient-select'),
+      robotPickerHandle = window.AmicaPatients.bindCombobox({
+        rootEl: $('#robot-patient-combobox'),
+        inputEl: $('#robot-patient-input'),
+        listEl: $('#robot-patient-list'),
+        clearEl: $('#robot-patient-clear'),
         refreshEl: $('#robot-patients-refresh'),
         statusEl: $('#robot-patient-status'),
         getCurrentId: () => (state.patientMode === 'patient' ? state.patientId : ''),
-        onPick: (id) => {
+        onChange: (id) => {
           state.patientMode = 'patient';
           state.patientId = id;
-          renderHeader();
           changed();
         },
       });

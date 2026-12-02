@@ -363,10 +363,6 @@
   let pickerHandle = null;
 
   function renderHeader() {
-    const pidInput = $('#em-patient-id');
-    if (pidInput && pidInput.value !== state.patientId) {
-      pidInput.value = state.patientId;
-    }
     if (pickerHandle) pickerHandle.sync();
 
     const isDocs = state.mode === 'documents';
@@ -965,26 +961,18 @@
   // ------------------------------------------------------------------
   function bind() {
     if (window.AmicaPatients) {
-      pickerHandle = window.AmicaPatients.bindPicker({
-        searchEl: $('#em-patient-search'),
-        selectEl: $('#em-patient-select'),
+      pickerHandle = window.AmicaPatients.bindCombobox({
+        rootEl: $('#em-patient-combobox'),
+        inputEl: $('#em-patient-input'),
+        listEl: $('#em-patient-list'),
+        clearEl: $('#em-patient-clear'),
         refreshEl: $('#em-patients-refresh'),
         statusEl: $('#em-patient-status'),
         getCurrentId: () => state.patientId,
-        onPick: (id) => {
+        onChange: (id) => {
           state.patientId = id;
-          $('#em-patient-id').value = id;
           changed();
         },
-      });
-    }
-
-    const pidIn = $('#em-patient-id');
-    if (pidIn) {
-      pidIn.addEventListener('input', (e) => {
-        state.patientId = e.target.value;
-        if (pickerHandle) pickerHandle.sync();
-        changed();
       });
     }
 

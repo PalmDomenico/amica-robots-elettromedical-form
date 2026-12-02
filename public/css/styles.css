@@ -191,15 +191,70 @@ textarea { resize: vertical; min-height: 38px; }
   font-family: var(--mono); font-size: 12.5px; color: var(--muted); white-space: nowrap;
 }
 
-/* ---------- Patient picker ---------- */
-.patient-picker {
-  padding: 12px 14px;
+/* ---------- Patient combobox ---------- */
+.combobox { position: relative; }
+.combobox-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .14);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.combobox-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.combobox-item:hover,
+.combobox-item.active {
+  background: var(--primary-soft);
+  color: var(--primary-600);
+}
+.combobox-item.selected {
+  font-weight: 600;
+}
+.combobox-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.combobox-cf {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  border-radius: 5px;
+  flex-shrink: 0;
 }
-.patient-picker-inline { margin-top: 12px; }
-.patient-status { margin: 8px 0 0; font-size: 12px; }
+.combobox-item.active .combobox-cf,
+.combobox-item:hover .combobox-cf {
+  background: #fff;
+  color: var(--primary-600);
+  border-color: #c7d2fe;
+}
+.combobox-empty {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.patient-status { margin: 6px 0 0; font-size: 12px; }
 .patient-status.status-ok { color: var(--ok); font-weight: 600; }
 .patient-status.status-err { color: var(--err); font-weight: 600; }
 
