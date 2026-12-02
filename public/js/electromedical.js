@@ -302,19 +302,42 @@
     };
   }
 
+  const EXT_MIMES = {
+    pdf: 'application/pdf',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    bmp: 'image/bmp',
+    tif: 'image/tiff',
+    tiff: 'image/tiff',
+    txt: 'text/plain',
+    xml: 'application/xml',
+    json: 'application/json',
+  };
+
+  function inferMime(filename, browserMime) {
+    if (browserMime && String(browserMime).trim()) return String(browserMime).trim();
+    const m = String(filename || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+    return (m && EXT_MIMES[m[1]]) || 'application/pdf';
+  }
+
   function buildDocumentBody(truncateBase64) {
     const d = state.doc;
     const b64 = d.base64 || '';
     const displayData = truncateBase64 && b64.length > 80
       ? `${b64.slice(0, 60)}… (${b64.length} caratteri Base64)`
       : b64;
+    const filename = (d.documentFilename || '').trim();
+    const mime = inferMime(filename, d.documentMime);
     return {
       document: {
         patient_id: (state.patientId || '').trim(),
         header: {
           document_type: (d.documentType || '').trim(),
-          document_content_presentation: (d.documentMime || '').trim(),
-          document_filename: (d.documentFilename || '').trim(),
+          document_content_presentation: mime,
+          document_filename: filename,
           document_title: (d.documentTitle || '').trim(),
           creation_date_time: localToIso(d.creationDateTime),
         },
@@ -458,12 +481,11 @@
       warn(`"${d.patient_id}" non risulta nella lista attuale di amica-patients.patients_patient`);
     }
 
-    if (!d.header.document_type) err('Tipo documento (document_type) obbligatorio');
-    if (!d.header.document_title) err('Titolo documento (document_title) obbligatorio');
-    if (!d.header.document_filename) err('Nome file (document_filename) obbligatorio');
-    if (!d.header.document_content_presentation) err('MIME type obbligatorio');
-    if (!d.header.creation_date_time) err('Data/ora creazione obbligatoria');
-    if (!state.doc.base64) err('Carica un file (PDF o immagine) da allegare');
+    if (!d.header.document_type) err('Tipo documento obbligatorio');
+    if (!d.header.document_title) err('Titolo documento obbligatorio');
+    if (!d.header.document_filename) err('Nome file obbligatorio');
+    if (!d.header.creation_date_time) err('Data e ora creazione obbligatoria');
+    if (!state.doc.base64) err('Carica un file da allegare');
 
     return issues;
   }
@@ -513,15 +535,15 @@
     setVal('#em-doc-type', d.documentType || '');
     setVal('#em-doc-title', d.documentTitle || '');
     setVal('#em-doc-filename', d.documentFilename || '');
-    setVal('#em-doc-mime', d.documentMime || '');
     setVal('#em-doc-ts', d.creationDateTime || '');
     const fileInfo = $('#em-doc-file-info');
     if (fileInfo) {
       if (d.base64) {
         const kb = Math.max(1, Math.round((d.fileSize || (d.base64.length * 3) / 4) / 1024));
-        fileInfo.textContent = `File pronto: ${d.documentFilename} (~${kb} KB, Base64 pronto)`;
+        const mime = inferMime(d.documentFilename, d.documentMime);
+        fileInfo.textContent = `File pronto: ${d.documentFilename} (~${kb} KB · ${mime})`;
       } else {
-        fileInfo.textContent = 'Nessun file selezionato. Il file viene codificato automaticamente in Base64.';
+        fileInfo.textContent = 'Nessun file selezionato (PDF o immagine).';
       }
     }
   }
@@ -1143,7 +1165,7 @@
           state.doc.base64 = comma >= 0 ? result.slice(comma + 1) : result;
           state.doc.fileSize = file.size;
           state.doc.documentFilename = file.name;
-          state.doc.documentMime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream');
+          state.doc.documentMime = inferMime(file.name, file.type);
           if (!state.doc.documentTitle) {
             state.doc.documentTitle = file.name.replace(/\.[^.]+$/, '');
           }
@@ -1156,12 +1178,17 @@
 
     const bindDocInput = (sel, key) => {
       const el = $(sel);
-      if (el) el.addEventListener('input', () => { state.doc[key] = el.value; changed(); });
+      if (el) {
+        el.addEventListener('input', () => {
+          state.doc[key] = el.value;
+          if (key === 'documentFilename') state.doc.documentMime = inferMime(el.value, '');
+          changed();
+        });
+      }
     };
     bindDocInput('#em-doc-type', 'documentType');
     bindDocInput('#em-doc-title', 'documentTitle');
     bindDocInput('#em-doc-filename', 'documentFilename');
-    bindDocInput('#em-doc-mime', 'documentMime');
     bindDocInput('#em-doc-ts', 'creationDateTime');
 
     const docNowBtn = $('#em-doc-now');

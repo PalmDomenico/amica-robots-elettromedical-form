@@ -122,13 +122,13 @@
         <div id="em-mode-documents" hidden>
           <div class="grid grid-2">
             <label class="field span-2">
-              <span>File da caricare (PDF o immagine) <em class="req">*</em></span>
+              <span>File da caricare <em class="req">*</em></span>
               <input type="file" id="em-doc-file" accept=".pdf,image/*,application/pdf" />
-              <span class="muted small" id="em-doc-file-info">Nessun file selezionato. Il file viene codificato automaticamente in Base64.</span>
+              <span class="muted small" id="em-doc-file-info">Nessun file selezionato (PDF o immagine).</span>
             </label>
 
             <label class="field">
-              <span>Tipo documento (<code>document_type</code>) <em class="req">*</em></span>
+              <span>Tipo documento <em class="req">*</em></span>
               <input type="text" id="em-doc-type" list="em-doc-types" placeholder="es. ECG" />
               <datalist id="em-doc-types">
                 <option value="ECG"></option>
@@ -139,22 +139,17 @@
             </label>
 
             <label class="field">
-              <span>Titolo documento (<code>document_title</code>) <em class="req">*</em></span>
+              <span>Titolo documento <em class="req">*</em></span>
               <input type="text" id="em-doc-title" placeholder="es. Referto ECG a riposo" />
             </label>
 
             <label class="field">
-              <span>Nome file (<code>document_filename</code>) <em class="req">*</em></span>
+              <span>Nome file <em class="req">*</em></span>
               <input type="text" id="em-doc-filename" placeholder="es. ecg_paziente.pdf" />
             </label>
 
             <label class="field">
-              <span>MIME type (<code>document_content_presentation</code>) <em class="req">*</em></span>
-              <input type="text" id="em-doc-mime" value="application/pdf" placeholder="es. application/pdf" />
-            </label>
-
-            <label class="field span-2">
-              <span>Data e ora creazione (<code>creation_date_time</code>) <em class="req">*</em></span>
+              <span>Data e ora creazione <em class="req">*</em></span>
               <div class="input-group">
                 <input type="datetime-local" step="1" id="em-doc-ts" />
                 <button class="btn btn-ghost btn-sm" type="button" id="em-doc-now">Adesso</button>
@@ -473,8 +468,8 @@
     <option value="dance"></option>
   </datalist>
 
-  <script src="/static/js/patients.js?v=8"></script>
-  <script src="/static/js/app.js?v=8"></script>
-  <script src="/static/js/electromedical.js?v=8"></script>
+  <script src="/static/js/patients.js?v=9"></script>
+  <script src="/static/js/app.js?v=9"></script>
+  <script src="/static/js/electromedical.js?v=9"></script>
 </body>
 </html>
