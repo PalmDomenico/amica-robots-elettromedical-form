@@ -9,6 +9,13 @@ const rateLimit = require('express-rate-limit');
 const config = require('./config');
 const { verifyCredentials, requireAuthApi, requireAuthPage } = require('./auth');
 const { validateEvent, sendEvent } = require('./robotApi');
+const {
+  validateMeasurements,
+  validateDocument,
+  sendMeasurements,
+  sendDocument,
+} = require('./electromedicalApi');
+const { isMongoConfigured, listPatients, closeMongo } = require('./mongo');
 
 const app = express();
 const VIEWS = path.join(__dirname, '..', 'views');
@@ -32,7 +39,7 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '15mb' }));
 app.use(
   cookieSession({
     name: 'amica_sess',
@@ -99,7 +106,73 @@ app.post('/api/logout', (req, res) => {
 });
 
 app.get('/api/me', requireAuthApi, (req, res) => {
-  res.json({ user: req.session.user, apiConfigured: Boolean(config.robotApiKey) });
+  res.json({
+    user: req.session.user,
+    apiConfigured: Boolean(config.robotApiKey),
+    electromedicalApiConfigured: Boolean(config.electromedicalApiKey),
+    mongoConfigured: isMongoConfigured(),
+  });
+});
+
+// ---- API pazienti (MongoDB amica-patients.patients_patient) ----
+app.get('/api/patients', requireAuthApi, async (_req, res) => {
+  if (!isMongoConfigured()) {
+    return res.status(503).json({ ok: false, error: 'MONGODB_URI non configurata sul server', patients: [] });
+  }
+  try {
+    const patients = await listPatients();
+    res.json({ ok: true, patients });
+  } catch (err) {
+    console.error(`[patients] errore MongoDB: ${err.message}`);
+    res.status(502).json({ ok: false, error: `Impossibile leggere i pazienti da MongoDB: ${err.message}`, patients: [] });
+  }
+});
+
+// ---- API misurazioni elettromedicali (proxy verso :8001/api/measurements) ----
+app.post('/api/measurements', requireAuthApi, sendLimiter, requireJson, async (req, res) => {
+  const errors = validateMeasurements(req.body);
+  if (errors.length) return res.status(400).json({ error: 'Dati non validi', details: errors });
+
+  try {
+    const result = await sendMeasurements(req.body);
+    const types = result.sent.measurements.map((m) => m.type).join(',');
+    console.log(
+      `[measurements] user=${req.session.user} patient_id=${result.sent.patient_id} types=${types} -> ${result.status}`
+    );
+    const ok = result.status >= 200 && result.status < 300;
+    res.status(ok ? 200 : 502).json({
+      ok,
+      upstreamStatus: result.status,
+      response: result.body,
+      sent: result.sent,
+    });
+  } catch (err) {
+    console.error(`[measurements] errore: ${err.message}`);
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// ---- API documenti elettromedicali (proxy verso :8001/api/documents) ----
+app.post('/api/documents', requireAuthApi, sendLimiter, requireJson, async (req, res) => {
+  const errors = validateDocument(req.body);
+  if (errors.length) return res.status(400).json({ error: 'Dati non validi', details: errors });
+
+  try {
+    const result = await sendDocument(req.body);
+    const hdr = result.sent.document.header;
+    console.log(
+      `[documents] user=${req.session.user} patient_id=${result.sent.document.patient_id} type=${hdr.document_type} file=${hdr.document_filename} -> ${result.status}`
+    );
+    const ok = result.status >= 200 && result.status < 300;
+    res.status(ok ? 200 : 502).json({
+      ok,
+      upstreamStatus: result.status,
+      response: result.body,
+    });
+  } catch (err) {
+    console.error(`[documents] errore: ${err.message}`);
+    res.status(err.status || 500).json({ error: err.message });
+  }
 });
 
 // ---- API eventi robot (proxy verso Amica) ----
@@ -138,14 +211,26 @@ app.use((err, _req, res, _next) => {
 const server = app.listen(config.port, () => {
   console.log(`[server] in ascolto sulla porta ${config.port}`);
   console.log(`[server] endpoint robot-events: ${config.robotApiUrl}`);
-  if (!config.robotApiKey) console.warn('[server] ATTENZIONE: ROBOT_API_KEY non impostata, gli invii falliranno.');
+  console.log(`[server] endpoint elettromedicali: ${config.electromedicalApiUrl} | documenti: ${config.electromedicalDocumentsUrl}`);
+  if (!config.robotApiKey) console.warn('[server] ATTENZIONE: ROBOT_API_KEY non impostata, gli invii robot falliranno.');
+  if (!config.electromedicalApiKey) {
+    console.warn('[server] ATTENZIONE: ELECTROMEDICAL_API_KEY non impostata, gli invii elettromedicali falliranno.');
+  }
+  if (!isMongoConfigured()) {
+    console.warn('[server] ATTENZIONE: MONGODB_URI non impostata, lista pazienti da amica-patients non disponibile.');
+  } else {
+    console.log(`[server] MongoDB pazienti: ${config.mongoPatientsDb}.${config.mongoPatientsCollection}`);
+  }
   if (config.users.size === 0) console.warn('[server] ATTENZIONE: nessun utente configurato (AUTH_USERS / AUTH_USERS_FILE).');
   else console.log(`[server] utenti configurati: ${config.users.size}`);
 });
 
 function shutdown(signal) {
   console.log(`[server] ricevuto ${signal}, chiusura...`);
-  server.close(() => process.exit(0));
+  server.close(async () => {
+    await closeMongo();
+    process.exit(0);
+  });
   setTimeout(() => process.exit(1), 10000).unref();
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));

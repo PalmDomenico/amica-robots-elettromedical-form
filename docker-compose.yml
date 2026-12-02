@@ -1,7 +1,7 @@
 services:
-  amica-robots-form:
-    image: ghcr.io/palmdomenico/amica-robots-form:latest
-    container_name: amica-robots-form
+  amica-robots-elettromedical-form:
+    image: ghcr.io/palmdomenico/amica-robots-elettromedical-form:latest
+    container_name: amica-robots-elettromedical-form
     restart: unless-stopped
     env_file: .env
     ports:

@@ -63,6 +63,19 @@ const config = {
   robotApiUrl: process.env.ROBOT_API_URL || 'http://159.8.215.146:8000/robot-events/',
   robotApiKey: process.env.ROBOT_API_KEY || '',
   robotApiTimeoutMs: parseInt(process.env.ROBOT_API_TIMEOUT_MS || '15000', 10),
+  electromedicalApiUrl: process.env.ELECTROMEDICAL_API_URL || 'http://159.8.215.146:8001/api/measurements',
+  electromedicalDocumentsUrl: process.env.ELECTROMEDICAL_DOCUMENTS_API_URL || 'http://159.8.215.146:8001/api/documents',
+  electromedicalApiKey: process.env.ELECTROMEDICAL_API_KEY || '',
+  electromedicalApiTimeoutMs: parseInt(process.env.ELECTROMEDICAL_API_TIMEOUT_MS || '20000', 10),
+  mongoUri: (process.env.MONGODB_URI || '').trim(),
+  mongoPatientsDb: (process.env.MONGO_PATIENTS_DB || 'amica-patients').trim(),
+  mongoPatientsCollection: (process.env.MONGO_PATIENTS_COLLECTION || 'patients_patient').trim(),
+  mongoTimeoutMs: parseInt(process.env.MONGO_TIMEOUT_MS || '10000', 10),
+  mongoPatientIdField: (process.env.MONGO_PATIENT_ID_FIELD || '').trim(),
+  mongoPatientNameFields: (process.env.MONGO_PATIENT_NAME_FIELDS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   sessionSecret: sessionSecret || crypto.randomBytes(32).toString('hex'),
   sessionMaxAgeHours: parseFloat(process.env.SESSION_MAX_AGE_HOURS || '8'),
   cookieSecure: bool(process.env.COOKIE_SECURE, false),

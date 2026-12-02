@@ -3,32 +3,216 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Invio eventi · Amica Robot Events</title>
+  <title>Amica · Robot &amp; Elettromedicali</title>
   <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=3" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=5" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <div><strong>Amica</strong><span>Robot Events</span></div>
+      <div>
+        <strong>Amica</strong>
+        <span>Robot &amp; Elettromedicali</span>
+      </div>
     </div>
+
+    <nav class="tabs" role="tablist" aria-label="Sezione inserimento dati">
+      <button type="button" class="tab-btn active" data-tab="electromedical" role="tab" aria-selected="true">
+        Elettromedicali
+      </button>
+      <button type="button" class="tab-btn" data-tab="robot" role="tab" aria-selected="false">
+        Robot
+      </button>
+    </nav>
+
     <div class="topbar-right">
-      <span class="badge badge-warn" id="api-warning" hidden title="ROBOT_API_KEY non configurata sul server">API key mancante</span>
+      <span class="badge badge-warn" id="em-api-warning" hidden title="ELECTROMEDICAL_API_KEY non configurata sul server">API key Elettromedicali mancante</span>
+      <span class="badge badge-warn" id="api-warning" hidden title="ROBOT_API_KEY non configurata sul server">API key Robot mancante</span>
+      <span class="badge badge-warn" id="mongo-warning" hidden title="MONGODB_URI non configurata sul server (lista pazienti)">MongoDB pazienti non configurato</span>
       <button class="btn btn-ghost btn-sm" id="logout-btn" type="button">Esci</button>
     </div>
   </header>
 
-  <main class="layout">
+  <!-- ==================================================================== -->
+  <!-- TAB 1: ELETTROMEDICALI (MongoDB: amica-electromedical.measurements)  -->
+  <!-- ==================================================================== -->
+  <main class="layout" id="panel-electromedical" data-tab-panel="electromedical">
+    <section class="col-main">
+      <!-- 1. Paziente -->
+      <div class="card">
+        <div class="card-head">
+          <h2><span class="step">1</span> Paziente <small class="muted">(amica-patients.patients_patient)</small></h2>
+          <div class="card-actions">
+            <button class="btn btn-ghost btn-sm" type="button" id="em-import-btn">Importa JSON</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="em-reset-btn">Svuota</button>
+          </div>
+        </div>
+
+        <div class="patient-picker">
+          <div class="grid grid-2">
+            <label class="field">
+              <span>Cerca paziente</span>
+              <input type="search" id="em-patient-search" placeholder="Filtra per nome, cognome o codice fiscale…" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>Seleziona dalla lista</span>
+              <div class="input-group">
+                <select id="em-patient-select">
+                  <option value="">Caricamento pazienti…</option>
+                </select>
+                <button class="btn btn-ghost btn-sm" type="button" id="em-patients-refresh" title="Ricarica pazienti da MongoDB">↻</button>
+              </div>
+            </label>
+          </div>
+          <p class="patient-status muted" id="em-patient-status"></p>
+        </div>
+
+        <div class="grid grid-2" style="margin-top: 12px;">
+          <label class="field span-2">
+            <span>patient_id (Codice Fiscale) <em class="req">*</em></span>
+            <input type="text" id="em-patient-id" class="code" placeholder="es. RSSMRA80A01H501Z" autocomplete="off" />
+          </label>
+        </div>
+      </div>
+
+      <!-- 2. Tipo invio Elettromedicali: Misure vs Documenti -->
+      <div class="card">
+        <div class="card-head">
+          <h2>
+            <span class="step">2</span>
+            <span id="em-section-title">Misurazioni</span>
+            <small class="muted" id="em-section-endpoint">(/api/measurements)</small>
+            <span class="count" id="em-count">0</span>
+          </h2>
+          <div class="card-actions">
+            <div class="subtabs" role="tablist" aria-label="Tipo invio elettromedicale">
+              <button type="button" class="subtab-btn active" data-em-mode="measurements" role="tab" aria-selected="true">Misure</button>
+              <button type="button" class="subtab-btn" data-em-mode="documents" role="tab" aria-selected="false">Documenti (PDF/ECG)</button>
+            </div>
+            <select id="em-template-select" class="select-sm" aria-label="Carica esempio pronto">
+              <option value="">Carica esempio pronto…</option>
+              <option value="bp_oxi">Pressione + Ossimetria</option>
+              <option value="bp">Pressione arteriosa (BLOOD_PRESSURE)</option>
+              <option value="oxi">Ossimetria (OXIMETRY)</option>
+              <option value="hr">Frequenza cardiaca (HEART_RATE)</option>
+              <option value="bs">Glicemia (BLOOD_SUGAR)</option>
+              <option value="temp">Temperatura (TEMPERATURE)</option>
+              <option value="bc_full">Composizione corporea completa (BODY_COMPOSITION)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Sottosezione 2A: Misure -->
+        <div id="em-mode-measurements">
+          <div id="em-blocks" class="blocks"></div>
+
+          <div class="empty" id="em-blocks-empty" hidden>
+            Nessuna misurazione. Aggiungi un dispositivo elettromedicale qui sotto.
+          </div>
+
+          <div class="add-bar em-add-bar">
+            <span class="muted">Aggiungi misurazione:</span>
+            <button class="btn btn-soft btn-sm" type="button" data-em-add="BLOOD_PRESSURE">+ Pressione</button>
+            <button class="btn btn-soft btn-sm" type="button" data-em-add="OXIMETRY">+ Ossimetria</button>
+            <button class="btn btn-soft btn-sm" type="button" data-em-add="HEART_RATE">+ Freq. cardiaca</button>
+            <button class="btn btn-soft btn-sm" type="button" data-em-add="BLOOD_SUGAR">+ Glicemia</button>
+            <button class="btn btn-soft btn-sm" type="button" data-em-add="TEMPERATURE">+ Temperatura</button>
+            <button class="btn btn-soft btn-sm" type="button" data-em-add="BODY_COMPOSITION">+ Peso / Corporea</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-em-add="__CUSTOM">+ Personalizzata</button>
+          </div>
+        </div>
+
+        <!-- Sottosezione 2B: Documenti (Base64) -->
+        <div id="em-mode-documents" hidden>
+          <div class="grid grid-2">
+            <label class="field span-2">
+              <span>File da caricare (PDF o immagine) <em class="req">*</em></span>
+              <input type="file" id="em-doc-file" accept=".pdf,image/*,application/pdf" />
+              <span class="muted small" id="em-doc-file-info">Nessun file selezionato. Il file viene codificato automaticamente in Base64.</span>
+            </label>
+
+            <label class="field">
+              <span>Tipo documento (<code>document_type</code>) <em class="req">*</em></span>
+              <input type="text" id="em-doc-type" list="em-doc-types" placeholder="es. ECG" />
+              <datalist id="em-doc-types">
+                <option value="ECG"></option>
+                <option value="HOLTER"></option>
+                <option value="SPIROMETRY"></option>
+                <option value="REPORT"></option>
+              </datalist>
+            </label>
+
+            <label class="field">
+              <span>Titolo documento (<code>document_title</code>) <em class="req">*</em></span>
+              <input type="text" id="em-doc-title" placeholder="es. Referto ECG a riposo" />
+            </label>
+
+            <label class="field">
+              <span>Nome file (<code>document_filename</code>) <em class="req">*</em></span>
+              <input type="text" id="em-doc-filename" placeholder="es. ecg_paziente.pdf" />
+            </label>
+
+            <label class="field">
+              <span>MIME type (<code>document_content_presentation</code>) <em class="req">*</em></span>
+              <input type="text" id="em-doc-mime" value="application/pdf" placeholder="es. application/pdf" />
+            </label>
+
+            <label class="field span-2">
+              <span>Data e ora creazione (<code>creation_date_time</code>) <em class="req">*</em></span>
+              <div class="input-group">
+                <input type="datetime-local" step="1" id="em-doc-ts" />
+                <button class="btn btn-ghost btn-sm" type="button" id="em-doc-now">Adesso</button>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="col-side">
+      <div class="card sticky">
+        <div class="card-head">
+          <h2>Riepilogo e Invio</h2>
+          <button class="btn btn-ghost btn-sm" type="button" id="em-copy-btn">Copia JSON</button>
+        </div>
+        <p class="muted small" id="em-endpoint-info" style="margin: 0 0 8px;">
+          Endpoint API: <code>POST /api/measurements</code>
+        </p>
+        <ul class="issues" id="em-issues"></ul>
+        <button class="btn btn-primary btn-block btn-lg" type="button" id="em-send-btn">Invia ad Amica</button>
+        <div id="em-result" class="result" hidden></div>
+        <details class="preview-details">
+          <summary class="preview-summary muted small">Dettagli tecnici payload (JSON)</summary>
+          <pre class="code preview" id="em-preview"></pre>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Ultimi invii Elettromedicali</h2>
+          <button class="btn btn-ghost btn-sm" type="button" id="em-clear-history">Pulisci</button>
+        </div>
+        <ul class="history" id="em-history"></ul>
+        <p class="muted small" id="em-history-empty">Nessun invio in questa sessione del browser.</p>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ==================================================================== -->
+  <!-- TAB 2: ROBOT (API POST /robot-events/ -> robot_events)               -->
+  <!-- ==================================================================== -->
+  <main class="layout" id="panel-robot" data-tab-panel="robot" hidden>
     <section class="col-main">
       <!-- 1. Dati evento -->
       <div class="card">
         <div class="card-head">
-          <h2><span class="step">1</span> Dati evento</h2>
+          <h2><span class="step">1</span> Dati evento Robot</h2>
           <div class="card-actions">
             <button class="btn btn-ghost btn-sm" type="button" id="import-btn">Importa JSON</button>
             <button class="btn btn-ghost btn-sm" type="button" id="reset-btn">Svuota</button>
           </div>
         </div>
+
         <div class="grid grid-3">
           <label class="field">
             <span>Tipo identificativo</span>
@@ -41,11 +225,34 @@
             <span>patient_id <em class="req">*</em></span>
             <div class="input-group">
               <span class="input-prefix" id="patient-prefix" hidden>robot_</span>
-              <input type="text" id="patient-id" placeholder="es. PAT000001" autocomplete="off" list="patient-history" />
+              <input type="text" id="patient-id" placeholder="es. RSSMRA80A01H501Z" autocomplete="off" list="patient-history" />
               <datalist id="patient-history"></datalist>
             </div>
           </label>
-          <label class="field">
+        </div>
+
+        <!-- Selettore pazienti condiviso da amica-patients (visibile in modalita' Paziente) -->
+        <div class="patient-picker patient-picker-inline" id="robot-patient-picker">
+          <div class="grid grid-2">
+            <label class="field">
+              <span>Cerca paziente (amica-patients)</span>
+              <input type="search" id="robot-patient-search" placeholder="Filtra per nome, cognome o CF…" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span>Scegli dalla lista</span>
+              <div class="input-group">
+                <select id="robot-patient-select">
+                  <option value="">Caricamento pazienti…</option>
+                </select>
+                <button class="btn btn-ghost btn-sm" type="button" id="robot-patients-refresh" title="Ricarica pazienti da MongoDB">↻</button>
+              </div>
+            </label>
+          </div>
+          <p class="patient-status muted" id="robot-patient-status"></p>
+        </div>
+
+        <div class="grid grid-3" style="margin-top: 12px;">
+          <label class="field span-2">
             <span>type <em class="req">*</em></span>
             <select id="event-type">
               <option value="dialog">dialog (sessione completa con storie, quiz, questionari)</option>
@@ -161,7 +368,7 @@
 
       <div class="card">
         <div class="card-head">
-          <h2>Ultimi invii</h2>
+          <h2>Ultimi invii Robot</h2>
           <button class="btn btn-ghost btn-sm" type="button" id="clear-history">Pulisci</button>
         </div>
         <ul class="history" id="history"></ul>
@@ -170,10 +377,10 @@
     </aside>
   </main>
 
-  <!-- Dialog import -->
+  <!-- Dialog import Robot -->
   <dialog id="import-dialog" class="modal">
     <form method="dialog" class="modal-body">
-      <h3>Importa JSON</h3>
+      <h3>Importa JSON (Robot)</h3>
       <p class="muted small">Incolla un corpo richiesta (<code>patient_id, timestamp, type, payload</code>) oppure un documento della collection Mongo (<code>source_id, data, raw_body</code>).</p>
       <textarea id="import-text" class="code" rows="12" spellcheck="false"></textarea>
       <p class="field-error" id="import-error" hidden></p>
@@ -184,14 +391,28 @@
     </form>
   </dialog>
 
-  <!-- Dialog conferma invio -->
+  <!-- Dialog import Elettromedicali -->
+  <dialog id="em-import-dialog" class="modal">
+    <form method="dialog" class="modal-body">
+      <h3>Importa JSON (Elettromedicali)</h3>
+      <p class="muted small">Incolla un documento della collection <code>amica-electromedical.measurements</code> (<code>patient_id, measurements[]</code>).</p>
+      <textarea id="em-import-text" class="code" rows="12" spellcheck="false"></textarea>
+      <p class="field-error" id="em-import-error" hidden></p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" value="cancel">Annulla</button>
+        <button class="btn btn-primary" id="em-import-confirm" value="default">Importa</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog conferma invio (condiviso) -->
   <dialog id="confirm-dialog" class="modal">
     <form method="dialog" class="modal-body">
-      <h3>Confermi l'invio?</h3>
+      <h3>Confermi l'operazione?</h3>
       <p id="confirm-text" class="muted"></p>
       <div class="modal-actions">
         <button class="btn btn-ghost" value="cancel">Annulla</button>
-        <button class="btn btn-primary" value="ok">Invia</button>
+        <button class="btn btn-primary" value="ok">Conferma</button>
       </div>
     </form>
   </dialog>
@@ -251,6 +472,8 @@
     <option value="dance"></option>
   </datalist>
 
-  <script src="/static/js/app.js?v=3"></script>
+  <script src="/static/js/patients.js?v=5"></script>
+  <script src="/static/js/app.js?v=5"></script>
+  <script src="/static/js/electromedical.js?v=5"></script>
 </body>
 </html>

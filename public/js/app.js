@@ -265,11 +265,16 @@
   // ------------------------------------------------------------------
   // Rendering
   // ------------------------------------------------------------------
+  let robotPickerHandle = null;
+
   function renderHeader() {
     $('#patient-mode').value = state.patientMode;
     $('#patient-prefix').hidden = state.patientMode !== 'robot';
+    const pickerWrap = $('#robot-patient-picker');
+    if (pickerWrap) pickerWrap.hidden = state.patientMode !== 'patient';
     $('#patient-id').value = state.patientMode === 'robot' ? state.patientId.replace(/^robot_/, '') : state.patientId;
-    $('#patient-id').placeholder = state.patientMode === 'robot' ? 'es. EAA007UBT10000011' : 'es. PAT000001';
+    $('#patient-id').placeholder = state.patientMode === 'robot' ? 'es. EAA007UBT10000011' : 'es. RSSMRA80A01H501Z';
+    if (robotPickerHandle) robotPickerHandle.sync();
     $('#event-type').value = state.type;
     $('#custom-type-field').hidden = state.type !== '__custom';
     $('#custom-type').value = state.customType;
@@ -788,8 +793,25 @@
         v = v.replace(/^robot_/, '');
         state.patientId = v ? 'robot_' + v : '';
       } else state.patientId = v;
+      if (robotPickerHandle) robotPickerHandle.sync();
       changed();
     });
+
+    if (window.AmicaPatients) {
+      robotPickerHandle = window.AmicaPatients.bindPicker({
+        searchEl: $('#robot-patient-search'),
+        selectEl: $('#robot-patient-select'),
+        refreshEl: $('#robot-patients-refresh'),
+        statusEl: $('#robot-patient-status'),
+        getCurrentId: () => (state.patientMode === 'patient' ? state.patientId : ''),
+        onPick: (id) => {
+          state.patientMode = 'patient';
+          state.patientId = id;
+          renderHeader();
+          changed();
+        },
+      });
+    }
     $('#event-type').addEventListener('change', (e) => {
       state.type = e.target.value;
       const tsBase = state.timestamp || nowLocal();
@@ -926,7 +948,7 @@
       } catch {
         $('#copy-btn').textContent = 'Errore';
       }
-      setTimeout(() => { $('#copy-btn').textContent = 'Copia'; }, 1500);
+      setTimeout(() => { $('#copy-btn').textContent = 'Copia JSON'; }, 1500);
     });
 
     $('#send-btn').addEventListener('click', send);
@@ -959,6 +981,30 @@
       await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
       window.location.replace('/login');
     });
+
+    // Gestione tab Elettromedicali / Robot
+    const TAB_KEY = 'amica_active_tab_v1';
+    function setTab(name) {
+      const target = name === 'robot' ? 'robot' : 'electromedical';
+      $$('[data-tab]').forEach((btn) => {
+        const active = btn.dataset.tab === target;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+      $$('[data-tab-panel]').forEach((panel) => {
+        panel.hidden = panel.dataset.tabPanel !== target;
+      });
+      try { localStorage.setItem(TAB_KEY, target); } catch { /* quota */ }
+    }
+
+    $$('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => setTab(btn.dataset.tab));
+    });
+
+    const hashTab = window.location.hash === '#robot' ? 'robot' : window.location.hash === '#electromedical' ? 'electromedical' : null;
+    let savedTab = 'electromedical';
+    try { savedTab = localStorage.getItem(TAB_KEY) || 'electromedical'; } catch { /* quota */ }
+    setTab(hashTab || savedTab);
   }
 
   async function loadMe() {
@@ -966,7 +1012,13 @@
       const res = await fetch('/api/me', { credentials: 'same-origin' });
       if (res.status === 401) return window.location.replace('/login');
       const me = await res.json();
-      $('#api-warning').hidden = !!me.apiConfigured;
+      const apiWarn = $('#api-warning');
+      if (apiWarn) apiWarn.hidden = !!me.apiConfigured;
+      const emApiWarn = $('#em-api-warning');
+      if (emApiWarn) emApiWarn.hidden = !!me.electromedicalApiConfigured;
+      const mongoWarn = $('#mongo-warning');
+      if (mongoWarn) mongoWarn.hidden = !!me.mongoConfigured;
+      if (window.AmicaPatients) window.AmicaPatients.load(false);
     } catch { /* offline */ }
   }
 
