@@ -77,7 +77,6 @@
           <h2>
             <span class="step">2</span>
             <span id="em-section-title">Misurazioni</span>
-            <small class="muted" id="em-section-endpoint">(/api/measurements)</small>
             <span class="count" id="em-count">0</span>
           </h2>
           <div class="card-actions">
@@ -88,12 +87,12 @@
             <select id="em-template-select" class="select-sm" aria-label="Carica esempio pronto">
               <option value="">Carica esempio pronto…</option>
               <option value="bp_oxi">Pressione + Ossimetria</option>
-              <option value="bp">Pressione arteriosa (BLOOD_PRESSURE)</option>
-              <option value="oxi">Ossimetria (OXIMETRY)</option>
-              <option value="hr">Frequenza cardiaca (HEART_RATE)</option>
-              <option value="bs">Glicemia (BLOOD_SUGAR)</option>
-              <option value="temp">Temperatura (TEMPERATURE)</option>
-              <option value="bc_full">Composizione corporea completa (BODY_COMPOSITION)</option>
+              <option value="bp">Pressione arteriosa</option>
+              <option value="oxi">Ossimetria</option>
+              <option value="hr">Frequenza cardiaca</option>
+              <option value="bs">Glicemia</option>
+              <option value="temp">Temperatura</option>
+              <option value="bc_full">Composizione corporea completa</option>
             </select>
           </div>
         </div>
@@ -166,9 +165,6 @@
           <h2>Riepilogo e Invio</h2>
           <button class="btn btn-ghost btn-sm" type="button" id="em-copy-btn">Copia JSON</button>
         </div>
-        <p class="muted small" id="em-endpoint-info" style="margin: 0 0 8px;">
-          Endpoint API: <code>POST /api/measurements</code>
-        </p>
         <ul class="issues" id="em-issues"></ul>
         <button class="btn btn-primary btn-block btn-lg" type="button" id="em-send-btn">Invia ad Amica</button>
         <div id="em-result" class="result" hidden></div>
@@ -497,8 +493,8 @@
     <div class="rating" hidden></div>
   </template>
 
-  <script src="/static/js/patients.js?v=11"></script>
-  <script src="/static/js/app.js?v=11"></script>
-  <script src="/static/js/electromedical.js?v=11"></script>
+  <script src="/static/js/patients.js?v=12"></script>
+  <script src="/static/js/app.js?v=12"></script>
+  <script src="/static/js/electromedical.js?v=12"></script>
 </body>
 </html>

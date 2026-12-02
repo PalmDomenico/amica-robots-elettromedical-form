@@ -360,9 +360,9 @@
     const warn = (msg) => issues.push({ level: 'warn', msg });
 
     if (!body.patient_id) {
-      err('Seleziona un paziente (patient_id obbligatorio)');
+      err('Seleziona un paziente');
     } else if (window.AmicaPatients && window.AmicaPatients.getList().length > 0 && !window.AmicaPatients.findById(body.patient_id)) {
-      warn(`"${body.patient_id}" non risulta nella lista attuale di amica-patients.patients_patient`);
+      warn(`"${body.patient_id}" non risulta nella lista pazienti`);
     }
 
     if (!state.measurements.length) {
@@ -476,9 +476,9 @@
 
     const d = body.document;
     if (!d.patient_id) {
-      err('Seleziona un paziente (patient_id obbligatorio)');
+      err('Seleziona un paziente');
     } else if (window.AmicaPatients && window.AmicaPatients.getList().length > 0 && !window.AmicaPatients.findById(d.patient_id)) {
-      warn(`"${d.patient_id}" non risulta nella lista attuale di amica-patients.patients_patient`);
+      warn(`"${d.patient_id}" non risulta nella lista pazienti`);
     }
 
     if (!d.header.document_type) err('Tipo documento obbligatorio');
@@ -516,14 +516,6 @@
 
     const titleEl = $('#em-section-title');
     if (titleEl) titleEl.textContent = isDocs ? 'Documento allegato' : 'Misurazioni';
-    const epEl = $('#em-section-endpoint');
-    if (epEl) epEl.textContent = isDocs ? '(/api/documents)' : '(/api/measurements)';
-    const infoEl = $('#em-endpoint-info');
-    if (infoEl) {
-      infoEl.innerHTML = isDocs
-        ? 'Endpoint API: <code>POST /api/documents</code>'
-        : 'Endpoint API: <code>POST /api/measurements</code>';
-    }
     const sendBtn = $('#em-send-btn');
     if (sendBtn && !sending) {
       sendBtn.textContent = isDocs ? 'Invia documento ad Amica' : 'Invia misure ad Amica';
@@ -1098,8 +1090,8 @@
 
     const dlg = $('#confirm-dialog');
     $('#confirm-text').textContent = isDocs
-      ? `Inviare il documento "${body.document.header.document_title}" (${body.document.header.document_type}) per ${patientLabel} all'API Elettromedicali (/api/documents)?`
-      : `Inviare ${body.measurements.length} misurazione/i (${summaryLabel}) per ${patientLabel} all'API Elettromedicali (/api/measurements)?`;
+      ? `Inviare il documento "${body.document.header.document_title}" (${body.document.header.document_type}) per ${patientLabel} sulla piattaforma Amica?`
+      : `Inviare ${body.measurements.length} misurazione/i (${summaryLabel}) per ${patientLabel} sulla piattaforma Amica?`;
     dlg.returnValue = '';
     dlg.showModal();
     const choice = await new Promise((resolve) => dlg.addEventListener('close', () => resolve(dlg.returnValue), { once: true }));

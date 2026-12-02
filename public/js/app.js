@@ -839,7 +839,7 @@
       showResult('err', 'Errore di rete: ' + err.message);
     } finally {
       sending = false;
-      btn.textContent = 'Invia evento';
+      btn.textContent = 'Invia ad Amica';
       renderPreview();
     }
   }
