@@ -984,6 +984,34 @@
     try { localStorage.setItem(STORAGE_HISTORY, JSON.stringify(h.slice(0, 30))); } catch { /* quota */ }
     renderHistory();
   }
+  function buildHistorySummaryRows(it) {
+    const sent = it.sent;
+    if (!sent || typeof sent !== 'object') return [];
+    if (sent.document && sent.document.header) {
+      const h = sent.document.header;
+      return [{
+        title: `Documento · ${h.document_type || 'N/D'}`,
+        sub: h.creation_date_time ? new Date(h.creation_date_time).toLocaleString('it-IT') : '',
+        body: `${h.document_title || ''} — ${h.document_filename || ''} (${h.document_content_presentation || ''})`,
+      }];
+    }
+    if (Array.isArray(sent.measurements)) {
+      return sent.measurements.map((m) => {
+        const schema = SCHEMAS[m.type];
+        const label = schema ? `${schema.label} (${m.type})` : m.type;
+        const vals = (m.values || [])
+          .map((v) => `${v.name}: ${v.value}${v.unit ? ' ' + v.unit : ''}`)
+          .join(' · ');
+        return {
+          title: label,
+          sub: m.timestamp ? new Date(m.timestamp).toLocaleString('it-IT') : '',
+          body: vals || '(nessun valore)',
+        };
+      });
+    }
+    return [];
+  }
+
   function renderHistory() {
     const h = getHistory();
     const ul = $('#em-history');
@@ -991,7 +1019,8 @@
     ul.textContent = '';
     h.forEach((it) => {
       const li = document.createElement('li');
-      li.className = it.ok ? 'ok' : 'ko';
+      li.className = (it.ok ? 'ok' : 'ko') + ' clickable';
+      li.title = 'Clicca per vedere i dettagli di ciò che è stato inviato';
       const top = document.createElement('div');
       top.className = 'history-top';
       const strong = document.createElement('strong');
@@ -1003,7 +1032,30 @@
       const meta = document.createElement('div');
       meta.className = 'muted small';
       meta.textContent = `${it.types} · ${new Date(it.at).toLocaleString('it-IT')}`;
-      li.append(top, meta);
+      const hint = document.createElement('div');
+      hint.className = 'history-hint';
+      hint.textContent = 'Clicca per dettagli ▸';
+      li.append(top, meta, hint);
+      li.addEventListener('click', () => {
+        if (!window.AmicaPatients || !window.AmicaPatients.openHistoryModal) return;
+        const canReload = Boolean(it.sent && Array.isArray(it.sent.measurements));
+        window.AmicaPatients.openHistoryModal({
+          title: it.patient_label || it.patient_id,
+          meta: `${it.types} · ${new Date(it.at).toLocaleString('it-IT')}`,
+          ok: it.ok,
+          statusLabel: it.status,
+          summaryRows: buildHistorySummaryRows(it),
+          payload: it.sent || null,
+          response: it.response,
+          onReload: canReload
+            ? () => {
+                importJson(JSON.stringify(it.sent));
+                renderAll();
+                saveDraft();
+              }
+            : null,
+        });
+      });
       ul.appendChild(li);
     });
     $('#em-history-empty').hidden = h.length > 0;
@@ -1072,6 +1124,7 @@
       }
       const data = await res.json().catch(() => ({}));
       const ok = res.ok && data.ok;
+      const sentForHistory = isDocs ? buildDocumentBody(true) : body;
       pushHistory({
         at: Date.now(),
         ok,
@@ -1079,6 +1132,8 @@
         patient_id: pid,
         patient_label: patientLabel,
         types: summaryLabel,
+        sent: sentForHistory,
+        response: data.response !== undefined ? data.response : data.error || data.details || null,
       });
       if (ok) {
         showResult('ok', isDocs ? 'Documento inviato correttamente ✓' : 'Misurazioni inviate correttamente ✓', data.response);

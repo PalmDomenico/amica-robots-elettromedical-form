@@ -289,11 +289,104 @@
     return { sync };
   }
 
+  // Modal condiviso per ispezionare il dettaglio degli ultimi invii
+  let currentReloadFn = null;
+  let currentCopyText = '';
+
+  function openHistoryModal({ title, meta, ok, statusLabel, summaryRows, payload, response, onReload }) {
+    const dlg = document.getElementById('history-detail-dialog');
+    if (!dlg) return;
+
+    document.getElementById('hd-title').textContent = title || 'Dettaglio invio';
+    document.getElementById('hd-meta').textContent = meta || '';
+    const badge = document.getElementById('hd-badge');
+    badge.className = 'badge ' + (ok ? 'badge-ok' : 'badge-err');
+    badge.textContent = ok ? 'OK' : String(statusLabel || 'ERR');
+
+    const sumBox = document.getElementById('hd-summary');
+    sumBox.textContent = '';
+    if (Array.isArray(summaryRows) && summaryRows.length) {
+      summaryRows.forEach((r) => {
+        const row = document.createElement('div');
+        row.className = 'history-row';
+        const head = document.createElement('div');
+        head.className = 'history-row-head';
+        const left = document.createElement('span');
+        left.textContent = r.title || '';
+        const right = document.createElement('span');
+        right.className = 'muted small';
+        right.textContent = r.sub || '';
+        head.append(left, right);
+        const body = document.createElement('div');
+        body.className = 'history-row-body';
+        body.textContent = r.body || '';
+        row.append(head, body);
+        sumBox.appendChild(row);
+      });
+    } else if (!payload) {
+      const p = document.createElement('p');
+      p.className = 'muted small';
+      p.textContent = 'Dettaglio completo non disponibile per questo invio precedente.';
+      sumBox.appendChild(p);
+    }
+
+    const payloadWrap = document.getElementById('hd-payload-wrap');
+    const payloadPre = document.getElementById('hd-payload');
+    if (payload) {
+      currentCopyText = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
+      payloadPre.textContent = currentCopyText;
+      payloadWrap.hidden = false;
+      payloadWrap.open = !(Array.isArray(summaryRows) && summaryRows.length);
+    } else {
+      currentCopyText = '';
+      payloadWrap.hidden = true;
+    }
+
+    const respWrap = document.getElementById('hd-response-wrap');
+    const respPre = document.getElementById('hd-response');
+    if (response !== undefined && response !== null) {
+      respPre.textContent = typeof response === 'string' ? response : JSON.stringify(response, null, 2);
+      respWrap.hidden = false;
+      respWrap.open = !ok;
+    } else {
+      respWrap.hidden = true;
+    }
+
+    const copyBtn = document.getElementById('hd-copy');
+    copyBtn.hidden = !currentCopyText;
+    copyBtn.textContent = 'Copia JSON';
+
+    const reloadBtn = document.getElementById('hd-reload');
+    currentReloadFn = typeof onReload === 'function' ? onReload : null;
+    reloadBtn.hidden = !currentReloadFn;
+
+    dlg.showModal();
+  }
+
+  document.addEventListener('click', async (e) => {
+    if (e.target && e.target.id === 'hd-copy' && currentCopyText) {
+      try {
+        await navigator.clipboard.writeText(currentCopyText);
+        e.target.textContent = 'Copiato!';
+      } catch {
+        e.target.textContent = 'Errore';
+      }
+      setTimeout(() => { e.target.textContent = 'Copia JSON'; }, 1500);
+    }
+    if (e.target && e.target.id === 'hd-reload' && currentReloadFn) {
+      const fn = currentReloadFn;
+      const dlg = document.getElementById('history-detail-dialog');
+      if (dlg) dlg.close();
+      fn();
+    }
+  });
+
   window.AmicaPatients = {
     load,
     getList: () => store.patients,
     findById,
     onUpdate,
     bindCombobox,
+    openHistoryModal,
   };
 })();

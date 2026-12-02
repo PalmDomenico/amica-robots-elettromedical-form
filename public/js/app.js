@@ -670,17 +670,41 @@
     localStorage.setItem(STORAGE_HISTORY, JSON.stringify(h.slice(0, 20)));
     renderHistory();
   }
+  function buildRobotHistoryRows(it) {
+    const sent = it.sent;
+    if (!sent || typeof sent !== 'object') return [];
+    const rows = [];
+    const p = sent.payload || {};
+    if (p.session_start || p.session_end) {
+      rows.push({
+        title: `Sessione (${sent.type})`,
+        sub: sent.timestamp ? new Date(sent.timestamp).toLocaleString('it-IT') : '',
+        body: `Inizio: ${p.session_start || '-'} · Fine: ${p.session_end || '-'}`,
+      });
+    }
+    (Array.isArray(p.entries) ? p.entries : []).forEach((e, idx) => {
+      const r = roleOf(e.type);
+      rows.push({
+        title: `#${idx + 1} · ${r.text} (${e.type})`,
+        sub: e.timestamp ? new Date(e.timestamp).toLocaleString('it-IT') : '',
+        body: e.content || '(vuoto)',
+      });
+    });
+    return rows;
+  }
+
   function renderHistory() {
     const h = getHistory();
     const ul = $('#history');
     ul.textContent = '';
     h.forEach((it) => {
       const li = document.createElement('li');
-      li.className = it.ok ? 'ok' : 'ko';
+      li.className = (it.ok ? 'ok' : 'ko') + ' clickable';
+      li.title = 'Clicca per vedere i dettagli di ciò che è stato inviato';
       const top = document.createElement('div');
       top.className = 'history-top';
       const strong = document.createElement('strong');
-      strong.textContent = it.patient_id;
+      strong.textContent = it.patient_label || it.patient_id;
       const badge = document.createElement('span');
       badge.className = 'badge ' + (it.ok ? 'badge-ok' : 'badge-err');
       badge.textContent = it.ok ? 'OK' : String(it.status || 'ERR');
@@ -688,7 +712,29 @@
       const meta = document.createElement('div');
       meta.className = 'muted small';
       meta.textContent = `${it.type} · ${it.entries} voci · ${new Date(it.at).toLocaleString('it-IT')}`;
-      li.append(top, meta);
+      const hint = document.createElement('div');
+      hint.className = 'history-hint';
+      hint.textContent = 'Clicca per dettagli ▸';
+      li.append(top, meta, hint);
+      li.addEventListener('click', () => {
+        if (!window.AmicaPatients || !window.AmicaPatients.openHistoryModal) return;
+        window.AmicaPatients.openHistoryModal({
+          title: it.patient_label || it.patient_id,
+          meta: `${it.type} · ${it.entries} voci · ${new Date(it.at).toLocaleString('it-IT')}`,
+          ok: it.ok,
+          statusLabel: it.status,
+          summaryRows: buildRobotHistoryRows(it),
+          payload: it.sent || null,
+          response: it.response,
+          onReload: it.sent
+            ? () => {
+                importJson(JSON.stringify(it.sent));
+                renderAll();
+                saveDraft();
+              }
+            : null,
+        });
+      });
       ul.appendChild(li);
     });
     $('#history-empty').hidden = h.length > 0;
@@ -756,9 +802,17 @@
       }
       const data = await res.json().catch(() => ({}));
       const ok = res.ok && data.ok;
+      const matched = window.AmicaPatients ? window.AmicaPatients.findById(body.patient_id) : null;
       pushHistory({
-        at: Date.now(), ok, status: data.upstreamStatus || res.status,
-        patient_id: body.patient_id, type: body.type, entries: body.payload.entries.length,
+        at: Date.now(),
+        ok,
+        status: data.upstreamStatus || res.status,
+        patient_id: body.patient_id,
+        patient_label: matched ? matched.label : body.patient_id,
+        type: body.type,
+        entries: body.payload.entries.length,
+        sent: body,
+        response: data.response !== undefined ? data.response : data.error || data.details || null,
       });
       if (ok) {
         showResult('ok', 'Evento inviato correttamente ✓', data.response);

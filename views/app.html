@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Amica · Robot &amp; Elettromedicali</title>
   <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=7" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=10" />
 </head>
 <body>
   <header class="topbar">
@@ -413,6 +413,37 @@
     </form>
   </dialog>
 
+  <!-- Dialog dettagli ultimo invio (condiviso Elettromedicali + Robot) -->
+  <dialog id="history-detail-dialog" class="modal modal-lg">
+    <form method="dialog" class="modal-body">
+      <div class="history-modal-head">
+        <div>
+          <h3 id="hd-title">Dettaglio invio</h3>
+          <p id="hd-meta" class="muted small"></p>
+        </div>
+        <span id="hd-badge" class="badge"></span>
+      </div>
+
+      <div id="hd-summary" class="history-summary"></div>
+
+      <details class="preview-details" id="hd-payload-wrap" open>
+        <summary class="preview-summary muted small">Dati inviati (JSON)</summary>
+        <pre class="code preview history-pre" id="hd-payload"></pre>
+      </details>
+
+      <details class="preview-details" id="hd-response-wrap" hidden>
+        <summary class="preview-summary muted small">Risposta del server</summary>
+        <pre class="code preview history-pre" id="hd-response"></pre>
+      </details>
+
+      <div class="modal-actions">
+        <button class="btn btn-ghost btn-sm" type="button" id="hd-copy">Copia JSON</button>
+        <button class="btn btn-soft btn-sm" type="button" id="hd-reload" hidden>Ricarica nel form</button>
+        <button class="btn btn-primary btn-sm" value="close">Chiudi</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Template: voce singola -->
   <template id="tpl-single">
     <div class="block" data-kind="single">
@@ -468,8 +499,8 @@
     <option value="dance"></option>
   </datalist>
 
-  <script src="/static/js/patients.js?v=9"></script>
-  <script src="/static/js/app.js?v=9"></script>
-  <script src="/static/js/electromedical.js?v=9"></script>
+  <script src="/static/js/patients.js?v=10"></script>
+  <script src="/static/js/app.js?v=10"></script>
+  <script src="/static/js/electromedical.js?v=10"></script>
 </body>
 </html>
