@@ -137,7 +137,7 @@
     const tsBase = nowLocal();
     return {
       patientMode: 'patient',
-      patientId: '1234',
+      patientId: '',
       type: 'dialog',
       customType: '',
       timestamp: tsBase,
@@ -824,9 +824,10 @@
       const tsBase = state.timestamp || nowLocal();
       // Sempre svuota e ricrea il blocco iniziale coerente con il tipo selezionato
       state.blocks = [];
+      const wasRobot = state.patientMode === 'robot';
       if (state.type === 'ai_answer') {
         state.patientMode = 'robot';
-        if (!state.patientId) state.patientId = 'EAA007UBT10000011';
+        if (!wasRobot || !state.patientId) state.patientId = 'robot_EAA007UBT10000011';
         state.blocks.push(makeBlock('pair', {
           timestamp: tsBase,
           typeA: 'ai_question',
@@ -837,7 +838,7 @@
         }));
       } else if (state.type === 'ai_question') {
         state.patientMode = 'robot';
-        if (!state.patientId) state.patientId = 'EAA007UBT10000011';
+        if (!wasRobot || !state.patientId) state.patientId = 'robot_EAA007UBT10000011';
         state.blocks.push(makeBlock('single', {
           timestamp: tsBase,
           typeA: 'ai_question',
@@ -846,7 +847,7 @@
         }));
       } else if (state.type === 'answer') {
         state.patientMode = 'robot';
-        if (!state.patientId) state.patientId = 'EAA007UBT10000011';
+        if (!wasRobot || !state.patientId) state.patientId = 'robot_EAA007UBT10000011';
         state.blocks.push(makeBlock('single', {
           timestamp: tsBase,
           typeA: 'answer',
@@ -854,8 +855,10 @@
           tag: ''
         }));
       } else if (state.type === 'question') {
-        if (state.patientMode === 'robot') state.patientMode = 'patient';
-        if (!state.patientId || state.patientId.startsWith('robot_')) state.patientId = '1234';
+        if (wasRobot) {
+          state.patientMode = 'patient';
+          state.patientId = '';
+        }
         state.blocks.push(makeBlock('single', {
           timestamp: tsBase,
           typeA: 'question',
@@ -863,6 +866,10 @@
           tag: ''
         }));
       } else if (state.type === 'dialog') {
+        if (wasRobot) {
+          state.patientMode = 'patient';
+          state.patientId = '';
+        }
         // Dialogo: predispone coppia iniziale di dialogo
         state.blocks.push(makeBlock('pair', {
           timestamp: tsBase,
