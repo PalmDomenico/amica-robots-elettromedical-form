@@ -243,19 +243,19 @@
     const err = (m) => issues.push({ level: 'error', msg: m });
     const warn = (m) => issues.push({ level: 'warn', msg: m });
 
-    if (!body.patient_id) err('patient_id obbligatorio');
-    if (!body.timestamp) err('timestamp evento obbligatorio');
-    if (!body.type) err('type obbligatorio');
+    if (!body.patient_id) err('Seleziona un paziente o inserisci il seriale del robot');
+    if (!body.timestamp) err('Data e ora evento obbligatorie');
+    if (!body.type) err('Tipo attività obbligatorio');
     if (body.type === 'dialog') {
-      if (!body.payload.session_start || !body.payload.session_end) err('session_start e session_end obbligatori per dialog');
-      else if (body.payload.session_start > body.payload.session_end) warn('session_start successivo a session_end');
+      if (!body.payload.session_start || !body.payload.session_end) err('Inizio e fine sessione obbligatori per il dialogo');
+      else if (body.payload.session_start > body.payload.session_end) warn('Inizio sessione successivo alla fine sessione');
     }
     const entries = body.payload.entries || [];
-    if (!entries.length) warn('Nessuna voce in payload.entries');
+    if (!entries.length) warn('Nessuna battuta inserita');
     entries.forEach((e, i) => {
-      if (!e.type) err(`Voce ${i + 1}: type mancante`);
-      if (!e.timestamp) err(`Voce ${i + 1}: timestamp mancante`);
-      if (!e.content.replace(TAG_RE, '').trim()) warn(`Voce ${i + 1}: content vuoto`);
+      if (!e.type) err(`Battuta #${i + 1}: seleziona chi parla`);
+      if (!e.timestamp) err(`Battuta #${i + 1}: data e ora mancanti`);
+      if (!e.content.replace(TAG_RE, '').trim()) warn(`Battuta #${i + 1}: testo vuoto`);
     });
     const ex = parseExtra();
     if (ex.error) err('Campi aggiuntivi: ' + ex.error);
@@ -363,12 +363,21 @@
     const roleSpan = document.createElement('span');
     roleSpan.className = 'role ' + role.cls;
     roleSpan.textContent = label || role.text;
-    lab.append('type ', roleSpan);
+    lab.append('Chi parla ', roleSpan);
 
     $$('[data-f]', container).forEach((el) => {
       const f = el.dataset.f;
+      if (f === 'type' && el.tagName === 'SELECT' && part.type) {
+        const exists = Array.from(el.options).some((o) => o.value === part.type);
+        if (!exists) {
+          const opt = document.createElement('option');
+          opt.value = part.type;
+          opt.textContent = part.type;
+          el.appendChild(opt);
+        }
+      }
       el.value = part[f] || '';
-      el.addEventListener('input', () => {
+      const onUpdate = () => {
         part[f] = el.value;
         if (f === 'type') {
           const r = roleOf(el.value);
@@ -377,7 +386,9 @@
         }
         if (f === 'content') refreshRating(container, part);
         changed();
-      });
+      };
+      el.addEventListener('input', onUpdate);
+      if (el.tagName === 'SELECT') el.addEventListener('change', onUpdate);
     });
 
     if (block.kind === 'rating' && key === 'b') {

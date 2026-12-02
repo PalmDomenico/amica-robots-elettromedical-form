@@ -238,7 +238,7 @@
 
           <!-- Campo seriale Robot (visibile solo in modalita' Robot) -->
           <label class="field span-2" id="robot-serial-field" hidden>
-            <span>Seriale Robot (<code>patient_id</code>) <em class="req">*</em></span>
+            <span>Seriale Robot <em class="req">*</em></span>
             <div class="input-group">
               <span class="input-prefix" id="patient-prefix">robot_</span>
               <input type="text" id="patient-id" placeholder="es. EAA007UBT10000011" autocomplete="off" list="patient-history" />
@@ -249,22 +249,22 @@
 
         <div class="grid grid-3" style="margin-top: 12px;">
           <label class="field span-2">
-            <span>type <em class="req">*</em></span>
+            <span>Tipo attività <em class="req">*</em></span>
             <select id="event-type">
-              <option value="dialog">dialog (sessione completa con storie, quiz, questionari)</option>
-              <option value="ai_answer">ai_answer (domanda e risposta assistente AI)</option>
-              <option value="ai_question">ai_question (singola domanda rivolta all'AI)</option>
-              <option value="question">question (singolo intervento dell'ospite)</option>
-              <option value="answer">answer (singola battuta o messaggio del robot)</option>
-              <option value="__custom">altro (personalizzato)…</option>
+              <option value="dialog">Dialogo completo (storie, quiz, questionari)</option>
+              <option value="ai_answer">Domanda e risposta con l'AI</option>
+              <option value="ai_question">Singola domanda all'AI</option>
+              <option value="question">Singola frase dell'ospite</option>
+              <option value="answer">Singola frase del robot</option>
+              <option value="__custom">Altro (personalizzato)…</option>
             </select>
           </label>
           <label class="field" id="custom-type-field" hidden>
-            <span>type personalizzato</span>
+            <span>Nome attività personalizzata</span>
             <input type="text" id="custom-type" placeholder="es. quiz_result" />
           </label>
           <label class="field" id="timestamp-field">
-            <span>timestamp <em class="req">*</em></span>
+            <span>Data e ora evento <em class="req">*</em></span>
             <div class="input-group">
               <input type="datetime-local" step="1" id="event-ts" />
               <button class="btn btn-ghost btn-sm" type="button" data-now="event-ts">Adesso</button>
@@ -277,22 +277,22 @@
       <!-- 2. Sessione (solo dialog) -->
       <div class="card" id="session-card">
         <div class="card-head">
-          <h2><span class="step">2</span> Sessione</h2>
+          <h2><span class="step">2</span> Durata sessione</h2>
           <label class="switch">
             <input type="checkbox" id="session-auto" checked />
-            <span>Calcola dalle voci</span>
+            <span>Calcola dalle battute</span>
           </label>
         </div>
         <div class="grid grid-2">
           <label class="field">
-            <span>session_start</span>
+            <span>Inizio sessione</span>
             <div class="input-group">
               <input type="datetime-local" step="1" id="session-start" disabled />
               <button class="btn btn-ghost btn-sm" type="button" data-now="session-start" disabled>Adesso</button>
             </div>
           </label>
           <label class="field">
-            <span>session_end</span>
+            <span>Fine sessione</span>
             <div class="input-group">
               <input type="datetime-local" step="1" id="session-end" disabled />
               <button class="btn btn-ghost btn-sm" type="button" data-now="session-end" disabled>Adesso</button>
@@ -304,7 +304,7 @@
       <!-- 3. Voci -->
       <div class="card">
         <div class="card-head">
-          <h2><span class="step" id="entries-step">3</span> Voci <small class="muted">(payload.entries)</small> <span class="count" id="entries-count">0</span></h2>
+          <h2><span class="step" id="entries-step">3</span> Battute / Voci <span class="count" id="entries-count">0</span></h2>
           <div class="card-actions">
             <select id="template-select" class="select-sm" aria-label="Carica modello">
               <option value="">Carica esempio pronto…</option>
@@ -471,36 +471,34 @@
     </div>
   </template>
 
-  <!-- Template: parte di una voce (type + timestamp + content) -->
+  <!-- Template: parte di una voce (chi parla + data/ora + testo) -->
   <template id="tpl-part">
     <div class="part-row">
       <label class="field field-type">
-        <span class="part-label">type</span>
-        <input type="text" data-f="type" list="entry-types" />
+        <span class="part-label">Chi parla</span>
+        <select data-f="type">
+          <option value="answer">Robot (battuta / domanda del robot)</option>
+          <option value="question">Ospite (risposta / frase dell'utente)</option>
+          <option value="ai_question">Ospite → AI (domanda libera all'AI)</option>
+          <option value="ai_answer">Assistente AI (risposta dell'AI)</option>
+          <option value="video">Azione robot: Video</option>
+          <option value="dance">Azione robot: Ballo</option>
+        </select>
       </label>
       <label class="field field-ts">
-        <span>timestamp</span>
+        <span>Data e ora</span>
         <input type="datetime-local" step="1" data-f="timestamp" />
       </label>
     </div>
     <label class="field">
-      <span>content</span>
-      <textarea data-f="content" rows="2"></textarea>
+      <span>Testo della battuta</span>
+      <textarea data-f="content" rows="2" placeholder="Scrivi qui la frase pronunciata…"></textarea>
     </label>
     <div class="rating" hidden></div>
   </template>
 
-  <datalist id="entry-types">
-    <option value="question"></option>
-    <option value="answer"></option>
-    <option value="ai_question"></option>
-    <option value="ai_answer"></option>
-    <option value="video"></option>
-    <option value="dance"></option>
-  </datalist>
-
-  <script src="/static/js/patients.js?v=10"></script>
-  <script src="/static/js/app.js?v=10"></script>
-  <script src="/static/js/electromedical.js?v=10"></script>
+  <script src="/static/js/patients.js?v=11"></script>
+  <script src="/static/js/app.js?v=11"></script>
+  <script src="/static/js/electromedical.js?v=11"></script>
 </body>
 </html>
